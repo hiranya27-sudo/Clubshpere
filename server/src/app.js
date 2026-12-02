@@ -1,0 +1,40 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import authRoutes from "./modules/auth/auth.routes.js";
+import clubRoutes from "./modules/clubs/club.routes.js";
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_URL || true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(morgan("dev"));
+
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.use("/api/auth", authRoutes);
+app.use("/api/clubs", clubRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({ message: "Route not found" });
+});
+
+app.use((error, req, res, _next) => {
+  if (error?.code === 11000) {
+    return res.status(409).json({ message: "Duplicate record" });
+  }
+  if (error?.name === "ValidationError") {
+    return res.status(400).json({ message: error.message });
+  }
+  if (error?.name === "CastError") {
+    return res.status(400).json({ message: "Invalid identifier" });
+  }
+  console.error(error);
+  res.status(500).json({ message: "Internal server error" });
+});
+
+export default app;
