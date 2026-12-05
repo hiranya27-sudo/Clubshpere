@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import ClubsPage from "./pages/ClubsPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -14,6 +15,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<AuthPage />} />
       <Route path="/clubs" element={<ProtectedRoute><ClubsPage /></ProtectedRoute>} />
+      <Route path="/clubs/:clubId/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
