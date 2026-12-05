@@ -40,7 +40,10 @@ export default function ClubsPage() {
             <ul>{clubs.map((club) => (
               <li key={club._id}>
                 <div><strong>{club.name}</strong><span>{club.sport}</span></div>
-                <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
+                <div className="actions">
+                  <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
+                  <Link className="link-button" to={`/clubs/${club._id}/events`}>Events</Link>
+                </div>
               </li>
             ))}</ul>
           )}
