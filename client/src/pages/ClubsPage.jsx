@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -36,7 +37,12 @@ export default function ClubsPage() {
         <div className="card">
           <h2>Your clubs</h2>
           {clubs.length === 0 ? <p>No clubs yet.</p> : (
-            <ul>{clubs.map((club) => <li key={club._id}><strong>{club.name}</strong><span>{club.sport}</span></li>)}</ul>
+            <ul>{clubs.map((club) => (
+              <li key={club._id}>
+                <div><strong>{club.name}</strong><span>{club.sport}</span></div>
+                <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
+              </li>
+            ))}</ul>
           )}
         </div>
         <div className="card">
