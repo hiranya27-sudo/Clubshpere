@@ -11,7 +11,14 @@ router.use(requireAuth);
 router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
   try {
     const filter = { clubId: req.params.clubId };
-    if (req.params.eventId) filter.eventId = req.params.eventId;
+    if (req.params.eventId) {
+      const event = await Event.findOne({
+        _id: req.params.eventId,
+        clubId: req.params.clubId,
+      });
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      filter.eventId = req.params.eventId;
+    }
     const records = await Attendance.find(filter)
       .populate("userId", "name email")
       .populate("recordedBy", "name email")

@@ -60,12 +60,13 @@ router.patch("/:eventId", requireClubRole("Club Admin", "Coach"), async (req, re
     for (const field of allowed) {
       if (req.body[field] !== undefined) update[field] = req.body[field];
     }
-    const event = await Event.findOneAndUpdate(
-      { _id: req.params.eventId, clubId: req.params.clubId },
-      { $set: update },
-      { returnDocument: "after", runValidators: true }
-    );
+    const event = await Event.findOne({
+      _id: req.params.eventId,
+      clubId: req.params.clubId,
+    });
     if (!event) return res.status(404).json({ message: "Event not found" });
+    event.set(update);
+    await event.save();
     res.json({ data: event });
   } catch (error) {
     next(error);

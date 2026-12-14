@@ -110,4 +110,27 @@ describe("Member 3 events and attendance API", () => {
     expect(records.statusCode).toBe(200);
     expect(records.body.data).toHaveLength(1);
   });
+
+  it("rejects an event whose end is before its start", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Date Admin",
+      email: "date-admin@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Date Club", sport: "Football" });
+
+    const created = await request(app)
+      .post(`/api/clubs/${club.body.data._id}/events`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({
+        title: "Invalid event",
+        startAt: "2027-03-10T20:00:00.000Z",
+        endAt: "2027-03-10T18:00:00.000Z",
+      });
+
+    expect(created.statusCode).toBe(400);
+  });
 });
