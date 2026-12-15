@@ -33,6 +33,41 @@ router.post("/", requireClubRole("Club Admin", "Coach"), async (req, res, next) 
       createdBy: req.user.id,
     });
 
+    router.patch("/:announcementId", requireClubRole("Club Admin", "Coach"), async (req, res, next) => {
+      try {
+        const allowed = ["title", "content"];
+        const update = {};
+        for (const field of allowed) {
+          if (req.body[field] !== undefined) update[field] = req.body[field];
+        }
+        if (Object.keys(update).length === 0) {
+          return res.status(400).json({ message: "Title or content is required" });
+        }
+        const announcement = await Announcement.findOneAndUpdate(
+          { _id: req.params.announcementId, clubId: req.params.clubId },
+          { $set: update },
+          { returnDocument: "after", runValidators: true }
+        ).populate("createdBy", "name");
+        if (!announcement) return res.status(404).json({ message: "Announcement not found" });
+        res.json({ data: announcement });
+      } catch (error) {
+        next(error);
+      }
+    });
+
+    router.delete("/:announcementId", requireClubRole("Club Admin", "Coach"), async (req, res, next) => {
+      try {
+        const announcement = await Announcement.findOneAndDelete({
+          _id: req.params.announcementId,
+          clubId: req.params.clubId,
+        });
+        if (!announcement) return res.status(404).json({ message: "Announcement not found" });
+        res.status(204).send();
+      } catch (error) {
+        next(error);
+      }
+    });
+
     const memberships = await ClubMembership.find({
       clubId: req.params.clubId,
       status: "active",

@@ -126,4 +126,103 @@ describe("Member 2 membership and communication API", () => {
     expect(membership).not.toBeNull();
     expect(membership.status).toBe("active");
   });
+
+  it("searches and paginates profiles and suspends or changes a member", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Member Admin",
+      email: "member-admin@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Search Member",
+      email: "search-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Search Club", sport: "Football" });
+    const clubId = club.body.data._id;
+
+    await ClubMembership.create({
+      clubId,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    await MemberProfile.create({
+      clubId,
+      userId: member.body.data.user.id,
+      position: "Striker",
+    });
+
+    const searched = await request(app)
+      .get(`/api/clubs/${clubId}/profiles?search=Search&position=Striker&page=1&limit=5`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`);
+    expect(searched.statusCode).toBe(200);
+    expect(searched.body.data).toHaveLength(1);
+    expect(searched.body.meta.total).toBe(1);
+
+    const members = await request(app)
+      .get(`/api/clubs/${clubId}/membership-applications/members?search=Search&status=active`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`);
+    expect(members.statusCode).toBe(200);
+    expect(members.body.data).toHaveLength(1);
+
+    const suspended = await request(app)
+      .patch(`/api/clubs/${clubId}/membership-applications/members/${members.body.data[0]._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ status: "suspended", role: "Coach" });
+    expect(suspended.statusCode).toBe(200);
+    expect(suspended.body.data.status).toBe("suspended");
+    expect(suspended.body.data.role).toBe("Coach");
+  });
+
+  it("creates, updates and deletes announcements with notifications", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Announcement Admin",
+      email: "announcement-admin@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Announcement Member",
+      email: "announcement-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Announcement Club", sport: "Cricket" });
+    await ClubMembership.create({
+      clubId: club.body.data._id,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+
+    const created = await request(app)
+      .post(`/api/clubs/${club.body.data._id}/announcements`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ title: "Match update", content: "The match starts at 6 PM." });
+    expect(created.statusCode).toBe(201);
+
+    const notification = await Notification.findOne({
+      clubId: club.body.data._id,
+      userId: member.body.data.user.id,
+      type: "announcement",
+    });
+    expect(notification).not.toBeNull();
+
+    const updated = await request(app)
+      .patch(`/api/clubs/${club.body.data._id}/announcements/${created.body.data._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ title: "Updated match update" });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.body.data.title).toBe("Updated match update");
+
+    const deleted = await request(app)
+      .delete(`/api/clubs/${club.body.data._id}/announcements/${created.body.data._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`);
+    expect(deleted.statusCode).toBe(204);
+  });
 });

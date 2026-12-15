@@ -1,10 +1,11 @@
 import { Router } from "express";
 import Notification from "../../models/Notification.js";
-import { requireAuth } from "../../middleware/auth.js";
+import { requireAuth, requireClubRole } from "../../middleware/auth.js";
 
 const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
+router.use(requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"));
 
 router.get("/", async (req, res, next) => {
   try {
