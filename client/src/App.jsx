@@ -4,11 +4,20 @@ import AuthPage from "./pages/AuthPage";
 import ClubsPage from "./pages/ClubsPage";
 import ProfilePage from "./pages/ProfilePage";
 import EventsPage from "./pages/EventsPage";
+import ClubSwitcher from "./components/ClubSwitcher";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <main className="page">Loading...</main>;
-  return user ? children : <Navigate to="/" replace />;
+  if (!user) return <Navigate to="/" replace />;
+  return (
+    <>
+      <div className="club-switcher-row">
+        <ClubSwitcher />
+      </div>
+      {children}
+    </>
+  );
 }
 
 export default function App() {

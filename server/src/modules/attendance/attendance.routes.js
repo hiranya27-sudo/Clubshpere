@@ -76,11 +76,21 @@ router.post("/check-in", async (req, res, next) => {
     });
     if (!membership) return res.status(403).json({ message: "Forbidden: club access required" });
 
-    const record = await Attendance.findOneAndUpdate(
-      { eventId, clubId: req.params.clubId, userId: req.user.id },
-      { $set: { status: "present", recordedBy: req.user.id } },
-      { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
-    );
+    const existing = await Attendance.findOne({
+      eventId,
+      clubId: req.params.clubId,
+      userId: req.user.id,
+    });
+    if (existing) {
+      return res.status(409).json({ message: "Already checked in for this event" });
+    }
+    const record = await Attendance.create({
+      eventId,
+      clubId: req.params.clubId,
+      userId: req.user.id,
+      status: "present",
+      recordedBy: req.user.id,
+    });
     res.status(201).json({ data: record });
   } catch (error) {
     next(error);
