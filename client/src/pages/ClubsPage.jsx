@@ -44,6 +44,7 @@ export default function ClubsPage() {
                 <div className="actions">
                   <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/events`}>Events</Link>
+                  <Link className="link-button" to={`/clubs/${club._id}/training-equipment`}>Training & Equipment</Link>
                 </div>
               </li>
             ))}</ul>

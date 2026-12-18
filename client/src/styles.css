@@ -23,7 +23,7 @@ header { display: flex; justify-content: space-between; align-items: center; mar
 header div { display: flex; flex-direction: column; }
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 6px; font-weight: 700; }
-input, textarea {
+input, textarea, select {
   width: 100%;
   border: 1px solid #bcc7d8;
   border-radius: 8px;

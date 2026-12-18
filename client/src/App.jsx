@@ -5,6 +5,7 @@ import ClubsPage from "./pages/ClubsPage";
 import ProfilePage from "./pages/ProfilePage";
 import EventsPage from "./pages/EventsPage";
 import ClubSwitcher from "./components/ClubSwitcher";
+import TrainingEquipmentPage from "./pages/TrainingEquipmentPage";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -27,6 +28,7 @@ export default function App() {
       <Route path="/clubs" element={<ProtectedRoute><ClubsPage /></ProtectedRoute>} />
       <Route path="/clubs/:clubId/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/clubs/:clubId/events" element={<ProtectedRoute><EventsPage /></ProtectedRoute>} />
+      <Route path="/clubs/:clubId/training-equipment" element={<ProtectedRoute><TrainingEquipmentPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
