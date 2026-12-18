@@ -38,25 +38,3 @@ export const requireClubRole = (...allowedRoles) => async (req, res, next) => {
     next(error);
   }
 };
-
-export const requireActiveClubMembership = async (req, res, next) => {
-  const clubId = req.params.clubId || req.body.clubId;
-  if (!clubId) {
-    return res.status(400).json({ message: "clubId is required" });
-  }
-
-  try {
-    const membership = await ClubMembership.findOne({
-      userId: req.user.id,
-      clubId,
-      status: "active",
-    });
-    if (!membership) {
-      return res.status(403).json({ message: "Forbidden: club access required" });
-    }
-    req.membership = membership;
-    next();
-  } catch (error) {
-    next(error);
-  }
-};

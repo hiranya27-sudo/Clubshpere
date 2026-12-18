@@ -10,8 +10,6 @@ import announcementRoutes from "./modules/memberships/announcement.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
 import eventRoutes from "./modules/events/event.routes.js";
 import attendanceRoutes from "./modules/attendance/attendance.routes.js";
-import trainingRoutes from "./modules/training/training.routes.js";
-import equipmentRoutes from "./modules/equipment/equipment.routes.js";
 
 const app = express();
 
@@ -33,9 +31,6 @@ app.use("/api/clubs/:clubId/notifications", notificationRoutes);
 app.use("/api/clubs/:clubId/events", eventRoutes);
 app.use("/api/clubs/:clubId/events/:eventId/attendance", attendanceRoutes);
 app.use("/api/clubs/:clubId/attendance", attendanceRoutes);
-app.use("/api/clubs/:clubId/training-sessions", trainingRoutes);
-app.use("/api/clubs/:clubId/training", trainingRoutes);
-app.use("/api/clubs/:clubId/equipment", equipmentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
