@@ -13,12 +13,12 @@ export default function TrainingEquipmentPage() {
   const [message, setMessage] = useState("");
 
   const load = async () => {
-    setError("");
     try {
       const [sessionsResponse, equipmentResponse] = await Promise.all([
         api.get(`/clubs/${clubId}/training-sessions`),
         api.get(`/clubs/${clubId}/equipment`),
       ]);
+      setError("");
       setSessions(sessionsResponse.data.data);
       setEquipment(equipmentResponse.data.data);
     } catch (err) {
@@ -27,7 +27,27 @@ export default function TrainingEquipmentPage() {
   };
 
   useEffect(() => {
-    load();
+    let active = true;
+    const fetchData = async () => {
+      try {
+        const [sessionsResponse, equipmentResponse] = await Promise.all([
+          api.get(`/clubs/${clubId}/training-sessions`),
+          api.get(`/clubs/${clubId}/equipment`),
+        ]);
+        if (!active) return;
+        setError("");
+        setSessions(sessionsResponse.data.data);
+        setEquipment(equipmentResponse.data.data);
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || "Unable to load training or equipment data");
+        }
+      }
+    };
+    fetchData();
+    return () => {
+      active = false;
+    };
   }, [clubId]);
 
   const createSession = async (event) => {
