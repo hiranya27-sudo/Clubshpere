@@ -6,6 +6,9 @@ import Attendance from "../src/models/Attendance.js";
 import User from "../src/models/User.js";
 import Club from "../src/models/Club.js";
 import ClubMembership from "../src/models/ClubMembership.js";
+import TrainingSession from "../src/models/TrainingSession.js";
+import Equipment from "../src/models/Equipment.js";
+import EquipmentAllocation from "../src/models/EquipmentAllocation.js";
 import { connectDatabase } from "../src/config/db.js";
 
 describe("Member 3 events and attendance API", () => {
@@ -22,6 +25,9 @@ describe("Member 3 events and attendance API", () => {
       ClubMembership.deleteMany({}),
       Event.deleteMany({}),
       Attendance.deleteMany({}),
+      TrainingSession.deleteMany({}),
+      Equipment.deleteMany({}),
+      EquipmentAllocation.deleteMany({}),
     ]);
   });
 
@@ -89,6 +95,7 @@ describe("Member 3 events and attendance API", () => {
       role: "Member",
       status: "active",
     });
+    expect(await ClubMembership.countDocuments({ clubId, userId: member.body.data.user.id, status: "active" })).toBe(1);
     const event = await request(app)
       .post(`/api/clubs/${clubId}/events`)
       .set("Authorization", `Bearer ${admin.body.data.token}`)
@@ -109,6 +116,98 @@ describe("Member 3 events and attendance API", () => {
       .set("Authorization", `Bearer ${admin.body.data.token}`);
     expect(records.statusCode).toBe(200);
     expect(records.body.data).toHaveLength(1);
+  });
+
+  it("rejects duplicate QR check-in for a training session", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Training Coach",
+      email: "training-coach@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Training Member",
+      email: "training-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Training Club", sport: "Basketball" });
+    const clubId = club.body.data._id;
+    await ClubMembership.create({
+      clubId,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    const session = await request(app)
+      .post(`/api/clubs/${clubId}/training-sessions`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({
+        title: "Skills session",
+        startAt: "2027-04-10T18:00:00.000Z",
+        endAt: "2027-04-10T20:00:00.000Z",
+      });
+    expect(session.statusCode).toBe(201);
+
+    const first = await request(app)
+      .post(`/api/clubs/${clubId}/attendance/qr`)
+      .set("Authorization", `Bearer ${member.body.data.token}`)
+      .send({ sessionId: session.body.data._id });
+    const duplicate = await request(app)
+      .post(`/api/clubs/${clubId}/attendance/qr`)
+      .set("Authorization", `Bearer ${member.body.data.token}`)
+      .send({ sessionId: session.body.data._id });
+    expect(first.statusCode).toBe(201);
+    expect(duplicate.statusCode).toBe(409);
+  });
+
+  it("validates equipment stock, allocation and return", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Equipment Admin",
+      email: "equipment-admin@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Equipment Member",
+      email: "equipment-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Equipment Club", sport: "Football" });
+    const clubId = club.body.data._id;
+    await ClubMembership.create({
+      clubId,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    expect(await ClubMembership.countDocuments({ clubId, userId: member.body.data.user.id, status: "active" })).toBe(1);
+    const equipment = await request(app)
+      .post(`/api/clubs/${clubId}/equipment`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Football", category: "Ball", totalQuantity: 1 });
+    expect(equipment.statusCode).toBe(201);
+
+    const allocated = await request(app)
+      .post(`/api/clubs/${clubId}/equipment/allocate`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ equipmentId: equipment.body.data._id, userId: member.body.data.user.id, quantity: 1 });
+    expect(allocated.statusCode).toBe(201);
+
+    const overAllocated = await request(app)
+      .post(`/api/clubs/${clubId}/equipment/allocate`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ equipmentId: equipment.body.data._id, userId: member.body.data.user.id, quantity: 1 });
+    expect(overAllocated.statusCode).toBe(400);
+
+    const returned = await request(app)
+      .patch(`/api/clubs/${clubId}/equipment/allocations/${allocated.body.data.allocation._id}/return`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ status: "returned" });
+    expect(returned.statusCode).toBe(200);
   });
 
   it("rejects an event whose end is before its start", async () => {

@@ -54,6 +54,35 @@ router.get("/:clubId", async (req, res, next) => {
   }
 });
 
+router.get("/:clubId/context", async (req, res, next) => {
+  try {
+    const membership = await ClubMembership.findOne({
+      userId: req.user.id,
+      clubId: req.params.clubId,
+      status: "active",
+    });
+    if (!membership) {
+      return res.status(403).json({ message: "Forbidden: club access required" });
+    }
+
+    const club = await Club.findById(req.params.clubId);
+    if (!club) return res.status(404).json({ message: "Club not found" });
+
+    res.json({
+      data: {
+        club,
+        membership: {
+          role: membership.role,
+          status: membership.status,
+          joinedAt: membership.joinedAt,
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.patch("/:clubId", requireClubRole("Club Admin"), async (req, res, next) => {
   try {
     const club = await Club.findByIdAndUpdate(

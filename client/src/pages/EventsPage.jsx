@@ -9,11 +9,13 @@ export default function EventsPage() {
     title: "",
     description: "",
     location: "",
+    category: "General",
     startAt: "",
     endAt: "",
   });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
     api
@@ -33,21 +35,10 @@ export default function EventsPage() {
     try {
       const { data } = await api.post(`/clubs/${clubId}/events`, form);
       setEvents((current) => [...current, data.data].sort((a, b) => new Date(a.startAt) - new Date(b.startAt)));
-      setForm({ title: "", description: "", location: "", startAt: "", endAt: "" });
+      setForm({ title: "", description: "", location: "", category: "General", startAt: "", endAt: "" });
       setMessage("Event created");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to create event");
-    }
-  };
-
-  const checkIn = async (eventId) => {
-    setError("");
-    setMessage("");
-    try {
-      await api.post(`/clubs/${clubId}/events/${eventId}/attendance/check-in`);
-      setMessage("Checked in successfully");
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to check in");
     }
   };
 
@@ -68,8 +59,9 @@ export default function EventsPage() {
                     <strong>{item.title}</strong>
                     <span>{new Date(item.startAt).toLocaleString()}</span>
                     {item.location && <span>{item.location}</span>}
+                    {item.category && <span>{item.category}</span>}
                   </div>
-                  <button type="button" className="secondary" onClick={() => checkIn(item._id)}>Check in</button>
+                  <button type="button" className="secondary" onClick={() => setSelectedEvent(item)}>Details</button>
                 </li>
               ))}
             </ul>
@@ -81,6 +73,7 @@ export default function EventsPage() {
             <label>Title<input required maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
             <label>Description<textarea value={form.description} maxLength={1000} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
             <label>Location<input value={form.location} maxLength={200} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
+            <label>Category<input maxLength={100} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></label>
             <label>Starts<input required type="datetime-local" value={form.startAt} onChange={(e) => setForm({ ...form, startAt: e.target.value })} /></label>
             <label>Ends<input required type="datetime-local" value={form.endAt} onChange={(e) => setForm({ ...form, endAt: e.target.value })} /></label>
             {error && <p className="error">{error}</p>}
@@ -89,6 +82,16 @@ export default function EventsPage() {
           </form>
         </div>
       </section>
+      {selectedEvent && (
+        <section className="card" style={{ marginTop: "20px" }}>
+          <h2>{selectedEvent.title}</h2>
+          <p>{selectedEvent.description || "No description"}</p>
+          <p><strong>Category:</strong> {selectedEvent.category || "General"}</p>
+          <p><strong>Location:</strong> {selectedEvent.location || "Not specified"}</p>
+          <p><strong>Starts:</strong> {new Date(selectedEvent.startAt).toLocaleString()}</p>
+          <p><strong>Ends:</strong> {new Date(selectedEvent.endAt).toLocaleString()}</p>
+        </section>
+      )}
     </main>
   );
 }
