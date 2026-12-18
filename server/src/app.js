@@ -11,6 +11,8 @@ import announcementRoutes from "./modules/memberships/announcement.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
 import attendanceRoutes from "./modules/attendance/attendance.routes.js";
 import eventRoutes from "./modules/events/event.routes.js";
+import trainingRoutes from "./modules/training/training.routes.js";
+import equipmentRoutes from "./modules/equipment/equipment.routes.js";
 
 export const createApp = () => {
   const app = express();
@@ -38,6 +40,8 @@ export const createApp = () => {
   app.use("/api/clubs/:clubId/notifications", notificationRoutes);
   app.use("/api/clubs/:clubId/events/:eventId/attendance", attendanceRoutes);
   app.use("/api/clubs/:clubId/attendance", attendanceRoutes);
+  app.use("/api/clubs/:clubId/training-sessions", trainingRoutes);
+  app.use("/api/clubs/:clubId/equipment", equipmentRoutes);
   app.use("/api", eventRoutes);
 
   app.use((err, _req, res, _next) => {
