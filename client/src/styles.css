@@ -52,6 +52,9 @@ dd { margin: 0; }
 .secondary { background: #7a8497; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
 .detail-card { padding: 20px; }
+.dashboard-card { padding: 20px; margin-bottom: 20px; }
+.stat-card { padding: 20px; }
+.stat-card strong { display: block; font-size: 30px; color: #3759a8; }
 .stack { display: grid; gap: 10px; }
 .fixture { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf1f6; }
 @media (max-width: 700px) {
