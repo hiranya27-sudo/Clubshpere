@@ -1,27 +1,30 @@
 # ClubSphere
 
-Plymouth batch 13 PUSL 3120 (Group 33)
+Plymouth Batch 13, PUSL 3120, Group 33.
 
-## Local development
+## Member 4: Events and tournaments
 
-1. Copy `.env.example` to `.env` and set a strong `JWT_SECRET`.
-2. Run `docker compose up --build`.
-3. Open `http://localhost:5173`.
+Member 4 owns event CRUD, event registrations, categories, fixtures/schedules,
+and competition results.
 
-## Direct development
+### Run locally
 
-Backend:
-
-```powershell
-cd server
-npm install
-npm run dev
+```bash
+docker compose up --build
 ```
 
-Frontend:
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:5000`
+- MongoDB: `mongodb://localhost:27017/clubsphere`
 
-```powershell
-cd client
-npm install
-npm run dev
-```
+Set `JWT_SECRET` in the shell or `.env` before running multiple containers.
+
+### Main API routes
+
+- `GET /api/clubs/:clubId/events`
+- `POST /api/clubs/:clubId/events`
+- `GET|PUT|DELETE /api/clubs/:clubId/events/:eventId`
+- `POST|DELETE /api/clubs/:clubId/events/:eventId/register`
+- `GET /api/clubs/:clubId/events/:eventId/registrations`
+- `POST|PATCH /api/clubs/:clubId/events/:eventId/fixtures`
+- `GET|POST /api/clubs/:clubId/events/:eventId/results`

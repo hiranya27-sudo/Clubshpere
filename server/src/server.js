@@ -6,11 +6,11 @@ const port = process.env.PORT || 5000;
 
 connectDatabase()
   .then(() => {
-    app.listen(port, "0.0.0.0", () => {
-      console.log(`ClubSphere API listening on port ${port}`);
+    app.listen(port, () => {
+      console.log(`ClubSphere server listening on port ${port}`);
     });
   })
   .catch((error) => {
-    console.error("Database connection failed:", error);
+    console.error("Database connection failed", error);
     process.exit(1);
   });

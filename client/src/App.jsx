@@ -1,24 +1,38 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import { useAuth } from "./contexts/AuthContext";
-import AuthPage from "./pages/AuthPage";
-import ClubsPage from "./pages/ClubsPage";
-import ProfilePage from "./pages/ProfilePage";
+import { useEffect, useState } from "react";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import EventsPage from "./pages/EventsPage";
-
-function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return <main className="page">Loading...</main>;
-  return user ? children : <Navigate to="/" replace />;
-}
+import EventDetailPage from "./pages/EventDetailPage";
 
 export default function App() {
+  const [clubId, setClubId] = useState(localStorage.getItem("clubsphere_club") || "");
+
+  useEffect(() => {
+    localStorage.setItem("clubsphere_club", clubId);
+  }, [clubId]);
+
   return (
-    <Routes>
-      <Route path="/" element={<AuthPage />} />
-      <Route path="/clubs" element={<ProtectedRoute><ClubsPage /></ProtectedRoute>} />
-      <Route path="/clubs/:clubId/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-      <Route path="/clubs/:clubId/events" element={<ProtectedRoute><EventsPage /></ProtectedRoute>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <BrowserRouter>
+      <div className="app-shell">
+        <nav>
+        <strong>ClubSphere</strong>
+        <label>
+          Active club
+          <input
+            value={clubId}
+            onChange={(event) => setClubId(event.target.value)}
+            placeholder="Club ID"
+          />
+        </label>
+        </nav>
+        {clubId ? (
+          <Routes>
+            <Route path="/" element={<EventsPage clubId={clubId} />} />
+            <Route path="/clubs/:clubId/events/:eventId" element={<EventDetailPage clubId={clubId} />} />
+          </Routes>
+        ) : (
+          <main className="empty"><h1>Select a club</h1><p>Enter a club ID from the navigation bar to manage events.</p></main>
+        )}
+      </div>
+    </BrowserRouter>
   );
 }

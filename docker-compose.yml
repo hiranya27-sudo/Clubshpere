@@ -1,7 +1,6 @@
 services:
   mongo:
     image: mongo:7
-    restart: unless-stopped
     ports:
       - "27017:27017"
     volumes:
@@ -9,21 +8,18 @@ services:
 
   backend:
     build: ./server
-    restart: unless-stopped
     ports:
       - "5000:5000"
     environment:
       MONGO_URI: mongodb://mongo:27017/clubsphere
-      JWT_SECRET: ${JWT_SECRET:-development-only-change-me}
-      CLIENT_URL: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-development-secret}
     depends_on:
       - mongo
 
   frontend:
     build: ./client
-    restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
       - backend
 
