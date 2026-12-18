@@ -1,0 +1,42 @@
+name: ClubSphere CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Install backend
+        run: cd server && npm ci
+      - name: Lint backend
+        run: cd server && npm run lint
+      - name: Test backend
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/clubsphere_test
+          JWT_SECRET: test-secret
+        run: cd server && npm test
+      - name: Install frontend
+        run: cd client && npm ci
+      - name: Lint frontend
+        run: cd client && npm run lint
+      - name: Build frontend
+        run: cd client && npm run build
+      - name: Verify Docker Compose build
+        run: docker compose build
