@@ -1,38 +1,42 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import EventsPage from "./pages/EventsPage";
-import EventDetailPage from "./pages/EventDetailPage";
+import { connectSocket, disconnectSocket, joinClubRoom } from "./sockets/socket";
 
 export default function App() {
-  const [clubId, setClubId] = useState(localStorage.getItem("clubsphere_club") || "");
+  const [status, setStatus] = useState("Disconnected");
+  const [roomStatus, setRoomStatus] = useState("");
+  const [clubId, setClubId] = useState("");
 
   useEffect(() => {
-    localStorage.setItem("clubsphere_club", clubId);
-  }, [clubId]);
+    const token = localStorage.getItem("clubsphere_token");
+    if (!token) return undefined;
+
+    const socket = connectSocket(token);
+    socket.on("connect", () => setStatus("Connected"));
+    socket.on("disconnect", () => setStatus("Disconnected"));
+    socket.on("error", (error) => setRoomStatus(error.message));
+
+    return () => {
+      socket.off();
+      disconnectSocket();
+    };
+  }, []);
+
+  const joinRoom = async (event) => {
+    event.preventDefault();
+    const result = await joinClubRoom(clubId);
+    setRoomStatus(result.ok ? `Joined ${result.room}` : result.message);
+  };
 
   return (
-    <BrowserRouter>
-      <div className="app-shell">
-        <nav>
-        <strong>ClubSphere</strong>
-        <label>
-          Active club
-          <input
-            value={clubId}
-            onChange={(event) => setClubId(event.target.value)}
-            placeholder="Club ID"
-          />
-        </label>
-        </nav>
-        {clubId ? (
-          <Routes>
-            <Route path="/" element={<EventsPage clubId={clubId} />} />
-            <Route path="/clubs/:clubId/events/:eventId" element={<EventDetailPage clubId={clubId} />} />
-          </Routes>
-        ) : (
-          <main className="empty"><h1>Select a club</h1><p>Enter a club ID from the navigation bar to manage events.</p></main>
-        )}
-      </div>
-    </BrowserRouter>
+    <main>
+      <h1>ClubSphere</h1>
+      <p>Socket: {status}</p>
+      <form onSubmit={joinRoom}>
+        <label htmlFor="club-id">Club ID</label>
+        <input id="club-id" value={clubId} onChange={(event) => setClubId(event.target.value)} />
+        <button type="submit">Join authorized club room</button>
+      </form>
+      {roomStatus && <p>{roomStatus}</p>}
+    </main>
   );
 }
