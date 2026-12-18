@@ -3,6 +3,7 @@ import Announcement from "../../models/Announcement.js";
 import Notification from "../../models/Notification.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
+import { emitClubEvent } from "../../sockets/index.js";
 
 const router = Router({ mergeParams: true });
 
@@ -37,7 +38,7 @@ router.post("/", requireClubRole("Club Admin", "Coach"), async (req, res, next) 
       clubId: req.params.clubId,
       status: "active",
     }).select("userId");
-    await Notification.insertMany(
+    const notifications = await Notification.insertMany(
       memberships
         .filter((membership) => membership.userId.toString() !== req.user.id)
         .map((membership) => ({
@@ -48,6 +49,17 @@ router.post("/", requireClubRole("Club Admin", "Coach"), async (req, res, next) 
           type: "announcement",
         }))
     );
+
+    const io = req.app.get("io");
+    if (io) {
+      emitClubEvent(io, req.params.clubId, "announcement:new", { announcement });
+      notifications.forEach((notification) => {
+        emitClubEvent(io, req.params.clubId, "notification:new", {
+          notification,
+          userId: notification.userId,
+        });
+      });
+    }
 
     res.status(201).json({ data: announcement });
   } catch (error) {

@@ -1,42 +1,35 @@
-import { useEffect, useState } from "react";
-import { connectSocket, disconnectSocket, joinClubRoom } from "./sockets/socket";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import AuthPage from "./pages/AuthPage";
+import ClubsPage from "./pages/ClubsPage";
+import ProfilePage from "./pages/ProfilePage";
+import MemberDashboardPage from "./pages/MemberDashboardPage";
 
-export default function App() {
-  const [status, setStatus] = useState("Disconnected");
-  const [roomStatus, setRoomStatus] = useState("");
-  const [clubId, setClubId] = useState("");
-
-  useEffect(() => {
-    const token = localStorage.getItem("clubsphere_token");
-    if (!token) return undefined;
-
-    const socket = connectSocket(token);
-    socket.on("connect", () => setStatus("Connected"));
-    socket.on("disconnect", () => setStatus("Disconnected"));
-    socket.on("error", (error) => setRoomStatus(error.message));
-
-    return () => {
-      socket.off();
-      disconnectSocket();
-    };
-  }, []);
-
-  const joinRoom = async (event) => {
-    event.preventDefault();
-    const result = await joinClubRoom(clubId);
-    setRoomStatus(result.ok ? `Joined ${result.room}` : result.message);
-  };
+function ProtectedRoutes() {
+  const { user, loading } = useAuth();
+  if (loading) return <main>Loading...</main>;
+  if (!user) return <Navigate to="/login" replace />;
 
   return (
-    <main>
-      <h1>ClubSphere</h1>
-      <p>Socket: {status}</p>
-      <form onSubmit={joinRoom}>
-        <label htmlFor="club-id">Club ID</label>
-        <input id="club-id" value={clubId} onChange={(event) => setClubId(event.target.value)} />
-        <button type="submit">Join authorized club room</button>
-      </form>
-      {roomStatus && <p>{roomStatus}</p>}
-    </main>
+    <Routes>
+      <Route path="/clubs" element={<ClubsPage />} />
+      <Route path="/clubs/:clubId" element={<MemberDashboardPage />} />
+      <Route path="/clubs/:clubId/profile" element={<ProfilePage />} />
+      <Route path="/clubs/:clubId/membership" element={<MemberDashboardPage />} />
+      <Route path="*" element={<Navigate to="/clubs" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="*" element={<ProtectedRoutes />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

@@ -41,6 +41,7 @@ export default function ClubsPage() {
               <li key={club._id}>
                 <div><strong>{club.name}</strong><span>{club.sport}</span></div>
                 <div className="actions">
+                  <Link className="link-button" to={`/clubs/${club._id}`}>Dashboard</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/events`}>Events</Link>
                 </div>

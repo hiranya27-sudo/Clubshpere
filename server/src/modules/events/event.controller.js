@@ -23,7 +23,7 @@ export const listEvents = async (req, res, next) => {
       Event.countDocuments(filter),
     ]);
     res.json({
-      events,
+      data: events,
       pagination: {
         page: numericPage,
         limit: numericLimit,
@@ -32,18 +32,30 @@ export const listEvents = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error.name === "ValidationError" || error.message?.includes("End date")) {
+      return res.status(400).json({ message: error.message });
+    }
     next(error);
   }
 };
 
 export const createEvent = async (req, res, next) => {
   try {
+    const startDate = req.body.startDate || req.body.startAt;
+    const endDate = req.body.endDate || req.body.endAt;
+    const venue = req.body.venue || req.body.location;
     const event = await Event.create({
       ...req.body,
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+      ...(venue !== undefined ? { venue } : {}),
       clubId: req.params.clubId,
     });
-    res.status(201).json(event);
+    res.status(201).json({ data: event });
   } catch (error) {
+    if (error.name === "ValidationError" || error.message?.includes("End date")) {
+      return res.status(400).json({ message: error.message });
+    }
     next(error);
   }
 };
@@ -55,22 +67,32 @@ export const getEvent = async (req, res, next) => {
       clubId: req.params.clubId,
     });
     if (!event) return res.status(404).json({ message: "Event not found" });
-    res.json(event);
+    res.json({ data: event });
   } catch (error) {
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ message: error.message });
+    }
     next(error);
   }
 };
 
 export const updateEvent = async (req, res, next) => {
   try {
+    const update = { ...req.body };
+    if (update.startAt) { update.startDate = update.startAt; delete update.startAt; }
+    if (update.endAt) { update.endDate = update.endAt; delete update.endAt; }
+    if (update.location !== undefined) { update.venue = update.location; delete update.location; }
     const event = await Event.findOneAndUpdate(
       { _id: req.params.eventId, clubId: req.params.clubId },
-      req.body,
+      update,
       { new: true, runValidators: true },
     );
     if (!event) return res.status(404).json({ message: "Event not found" });
-    res.json(event);
+    res.json({ data: event });
   } catch (error) {
+    if (error.name === "ValidationError" || error.message?.includes("End date")) {
+      return res.status(400).json({ message: error.message });
+    }
     next(error);
   }
 };

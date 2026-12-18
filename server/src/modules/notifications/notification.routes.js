@@ -6,6 +6,31 @@ const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
 
+router.get("/unread-count", async (req, res, next) => {
+  try {
+    const count = await Notification.countDocuments({
+      clubId: req.params.clubId,
+      userId: req.user.id,
+      isRead: false,
+    });
+    res.json({ data: { unreadCount: count } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/read-all", async (req, res, next) => {
+  try {
+    await Notification.updateMany(
+      { clubId: req.params.clubId, userId: req.user.id, isRead: false },
+      { $set: { isRead: true } }
+    );
+    res.json({ data: { unreadCount: 0 } });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/", async (req, res, next) => {
   try {
     const filter = { clubId: req.params.clubId, userId: req.user.id };

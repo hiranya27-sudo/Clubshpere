@@ -12,7 +12,7 @@ describe("Member 4 event schemas", () => {
 
   it("defines a compound unique eventId/memberId registration index", () => {
     const registrationIndex = EventRegistration.schema.indexes()
-      .find(([fields, options]) => fields.eventId === 1 && fields.memberId === 1);
+      .find(([fields]) => fields.eventId === 1 && fields.memberId === 1);
     expect(registrationIndex).toBeDefined();
     expect(registrationIndex[1].unique).toBe(true);
   });
