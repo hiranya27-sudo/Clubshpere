@@ -4,7 +4,7 @@ import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 
 export default function ClubsPage() {
-  const { user, logout, refreshSession } = useAuth();
+  const { user, logout } = useAuth();
   const [clubs, setClubs] = useState([]);
   const [form, setForm] = useState({ name: "", sport: "", description: "" });
   const [error, setError] = useState("");
@@ -22,7 +22,6 @@ export default function ClubsPage() {
       await api.post("/clubs", form);
       setForm({ name: "", sport: "", description: "" });
       loadClubs();
-      await refreshSession();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to create club");
     }
@@ -44,7 +43,6 @@ export default function ClubsPage() {
                 <div className="actions">
                   <Link className="link-button" to={`/clubs/${club._id}/profile`}>Profiles</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/events`}>Events</Link>
-                  <Link className="link-button" to={`/clubs/${club._id}/training-equipment`}>Training & Equipment</Link>
                 </div>
               </li>
             ))}</ul>
