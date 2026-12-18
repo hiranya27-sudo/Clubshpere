@@ -19,13 +19,16 @@ const request = async (path, options = {}) => {
 export const eventApi = {
   list: (clubId, params = {}) => {
     const query = new URLSearchParams(params).toString();
-    return request(`/clubs/${clubId}/events${query ? `?${query}` : ""}`);
+    return request(`/clubs/${clubId}/events${query ? `?${query}` : ""}`).then((body) => ({
+      events: body.data || [],
+      pagination: body.pagination,
+    }));
   },
   create: (clubId, data) => request(`/clubs/${clubId}/events`, {
     method: "POST",
     body: JSON.stringify(data),
   }),
-  get: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}`),
+  get: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}`).then((body) => body.data || body),
   update: (clubId, eventId, data) => request(`/clubs/${clubId}/events/${eventId}`, {
     method: "PUT",
     body: JSON.stringify(data),
@@ -51,3 +54,16 @@ export const eventApi = {
     body: JSON.stringify(data),
   }),
 };
+
+const api = {
+  get: (path) => request(path),
+  post: (path, data) => request(path, { method: "POST", body: JSON.stringify(data) }),
+  patch: (path, data) => request(path, { method: "PATCH", body: JSON.stringify(data) }),
+  put: (path, data) => request(path, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (path, data) => request(path, {
+    method: "DELETE",
+    ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+  }),
+};
+
+export default api;

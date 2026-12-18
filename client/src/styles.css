@@ -6,6 +6,15 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+.page header, main header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.page header span, .page header strong { display: block; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.grid .card { padding: 20px; }
+.grid ul { list-style: none; padding: 0; }
+.grid li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #edf1f6; padding: 12px 0; }
+.grid li div { display: grid; }
+.grid li.unread { border-left: 4px solid #3759a8; padding-left: 10px; }
+.link-button { color: #3759a8; text-decoration: none; font-weight: 700; }
 nav {
   display: flex;
   justify-content: space-between;

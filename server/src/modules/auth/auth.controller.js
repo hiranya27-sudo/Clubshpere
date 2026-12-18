@@ -17,7 +17,9 @@ export const register = async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({ name, email, passwordHash });
-    res.status(201).json({ token: signToken(user), user: { id: user._id, name, email } });
+    res.status(201).json({
+      data: { token: signToken(user), user: { id: user._id, name, email } },
+    });
   } catch (error) {
     next(error);
   }
@@ -30,7 +32,9 @@ export const login = async (req, res, next) => {
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
-    res.json({ token: signToken(user), user: { id: user._id, name: user.name, email: user.email } });
+    res.json({
+      data: { token: signToken(user), user: { id: user._id, name: user.name, email: user.email } },
+    });
   } catch (error) {
     next(error);
   }
@@ -43,7 +47,7 @@ export const me = async (req, res, next) => {
       ClubMembership.find({ userId: req.user.id, status: "active" }),
     ]);
     if (!user) return res.status(404).json({ message: "User not found" });
-    res.json({ user, memberships });
+    res.json({ data: { user, memberships } });
   } catch (error) {
     next(error);
   }
