@@ -17,6 +17,7 @@ const io = new Server(httpServer, {
 });
 
 initSockets(io);
+app.set("io", io);
 
 await mongoose.connect(mongoUri);
 httpServer.listen(port, "0.0.0.0", () => {

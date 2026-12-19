@@ -3,10 +3,43 @@ import MembershipApplication from "../../models/MembershipApplication.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import Notification from "../../models/Notification.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
+import { emitClubEvent } from "../../sockets/index.js";
 
 const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
+
+router.get("/stats", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
+  try {
+    const [memberships, applications] = await Promise.all([
+      ClubMembership.find({ clubId: req.params.clubId }).select("status role"),
+      MembershipApplication.find({ clubId: req.params.clubId }).select("status"),
+    ]);
+
+    const statusCounts = { active: 0, suspended: 0 };
+    const roleCounts = { "Club Admin": 0, Coach: 0, "Equipment Manager": 0, Member: 0 };
+    memberships.forEach((membership) => {
+      statusCounts[membership.status] = (statusCounts[membership.status] || 0) + 1;
+      roleCounts[membership.role] = (roleCounts[membership.role] || 0) + 1;
+    });
+
+    const applicationCounts = { pending: 0, approved: 0, rejected: 0 };
+    applications.forEach((application) => {
+      applicationCounts[application.status] = (applicationCounts[application.status] || 0) + 1;
+    });
+
+    res.json({
+      data: {
+        totals: { memberships: memberships.length, applications: applications.length },
+        memberships: statusCounts,
+        roles: roleCounts,
+        applications: applicationCounts,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.post("/", async (req, res, next) => {
   try {
@@ -58,13 +91,21 @@ router.patch("/:applicationId", requireClubRole("Club Admin"), async (req, res, 
       );
     }
 
-    await Notification.create({
+    const notification = await Notification.create({
       clubId: req.params.clubId,
       userId: application.userId,
       title: `Membership application ${status}`,
       message: `Your membership application was ${status}.`,
       type: "membership",
     });
+
+    const io = req.app.get("io");
+    if (io) {
+      emitClubEvent(io, req.params.clubId, "notification:new", {
+        notification,
+        userId: notification.userId,
+      });
+    }
 
     res.json({ data: application });
   } catch (error) {

@@ -2,10 +2,35 @@ import { Router } from "express";
 import Club from "../../models/Club.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
+import MembershipApplication from "../../models/MembershipApplication.js";
 
 const router = Router();
 
 router.use(requireAuth);
+
+router.get("/:clubId/membership-stats", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
+  try {
+    const [memberships, applications] = await Promise.all([
+      ClubMembership.find({ clubId: req.params.clubId }).select("status role"),
+      MembershipApplication.find({ clubId: req.params.clubId }).select("status"),
+    ]);
+    const stats = {
+      active: memberships.filter((membership) => membership.status === "active").length,
+      suspended: memberships.filter((membership) => membership.status === "suspended").length,
+      total: memberships.length,
+      pendingApplications: applications.filter((application) => application.status === "pending").length,
+      approvedApplications: applications.filter((application) => application.status === "approved").length,
+      rejectedApplications: applications.filter((application) => application.status === "rejected").length,
+      roles: {},
+    };
+    memberships.forEach((membership) => {
+      stats.roles[membership.role] = (stats.roles[membership.role] || 0) + 1;
+    });
+    res.json({ data: stats });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.post("/", async (req, res, next) => {
   try {

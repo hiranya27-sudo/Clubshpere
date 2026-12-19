@@ -31,6 +31,11 @@ router.put(
   requireClubRole("Club Admin", "Coach"),
   updateEvent,
 );
+router.patch(
+  "/clubs/:clubId/events/:eventId",
+  requireClubRole("Club Admin", "Coach"),
+  updateEvent,
+);
 router.delete(
   "/clubs/:clubId/events/:eventId",
   requireClubRole("Club Admin"),
