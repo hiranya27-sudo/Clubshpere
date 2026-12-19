@@ -12,6 +12,7 @@ router.get(
   requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"),
   async (req, res, next) => {
     try {
+<<<<<<< HEAD
       const page = Math.max(Number(req.query.page) || 1, 1);
       const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100);
       let profiles = await MemberProfile.find({ clubId: req.params.clubId })
@@ -39,6 +40,12 @@ router.get(
         data,
         meta: { page, limit, total, pages: Math.ceil(total / limit) },
       });
+=======
+      const profiles = await MemberProfile.find({ clubId: req.params.clubId })
+        .populate("userId", "name email")
+        .sort({ updatedAt: -1 });
+      res.json({ data: profiles });
+>>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
     } catch (error) {
       next(error);
     }

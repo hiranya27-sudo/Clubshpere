@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -73,5 +74,16 @@ router.get("/me", requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+=======
+import express from "express";
+import { login, me, register } from "./auth.controller.js";
+import { requireAuth } from "../../middleware/auth.js";
+
+const router = express.Router();
+
+router.post("/register", register);
+router.post("/login", login);
+router.get("/me", requireAuth, me);
+>>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 
 export default router;
