@@ -12,7 +12,13 @@ const signToken = (user) => jwt.sign(
 export const register = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
-    const existing = await User.findOne({ email: email.toLowerCase() });
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "Name, email and password are required" });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ message: "Password must be at least 8 characters" });
+    }
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) return res.status(409).json({ message: "Email already registered" });
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -28,7 +34,10 @@ export const register = async (req, res, next) => {
 export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+passwordHash");
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
@@ -44,7 +53,7 @@ export const me = async (req, res, next) => {
   try {
     const [user, memberships] = await Promise.all([
       User.findById(req.user.id).select("name email"),
-      ClubMembership.find({ userId: req.user.id, status: "active" }),
+      ClubMembership.find({ userId: req.user.id, status: "active" }).populate("clubId", "name"),
     ]);
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json({ data: { user, memberships } });

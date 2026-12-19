@@ -17,8 +17,8 @@ const emptyResult = {
   participants: "",
 };
 
-export default function EventDetailPage({ clubId }) {
-  const { eventId } = useParams();
+export default function EventDetailPage() {
+  const { clubId, eventId } = useParams();
   const [event, setEvent] = useState(null);
   const [results, setResults] = useState([]);
   const [fixture, setFixture] = useState(emptyFixture);
@@ -35,7 +35,24 @@ export default function EventDetailPage({ clubId }) {
   };
 
   useEffect(() => {
-    load().catch((error) => setMessage(error.message));
+    let active = true;
+    const fetchEvent = async () => {
+      try {
+        const [eventData, resultData] = await Promise.all([
+          eventApi.get(clubId, eventId),
+          eventApi.listResults(clubId, eventId),
+        ]);
+        if (!active) return;
+        setEvent(eventData);
+        setResults(resultData);
+      } catch (error) {
+        if (active) setMessage(error.message);
+      }
+    };
+    fetchEvent();
+    return () => {
+      active = false;
+    };
   }, [clubId, eventId]);
 
   const register = async () => {

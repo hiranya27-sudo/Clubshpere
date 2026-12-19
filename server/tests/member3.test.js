@@ -122,7 +122,6 @@ describe("Member 3 events and attendance API", () => {
     expect(records.statusCode).toBe(200);
     expect(records.body.data).toHaveLength(1);
   });
-
   it("rejects an event whose end is before its start", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Date Admin",

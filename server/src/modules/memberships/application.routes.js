@@ -16,10 +16,10 @@ router.get("/stats", requireClubRole("Club Admin", "Coach", "Equipment Manager",
       MembershipApplication.find({ clubId: req.params.clubId }).select("status"),
     ]);
 
-    const statusCounts = { active: 0, suspended: 0 };
+    const membershipCounts = { active: 0, suspended: 0 };
     const roleCounts = { "Club Admin": 0, Coach: 0, "Equipment Manager": 0, Member: 0 };
     memberships.forEach((membership) => {
-      statusCounts[membership.status] = (statusCounts[membership.status] || 0) + 1;
+      membershipCounts[membership.status] = (membershipCounts[membership.status] || 0) + 1;
       roleCounts[membership.role] = (roleCounts[membership.role] || 0) + 1;
     });
 
@@ -31,11 +31,64 @@ router.get("/stats", requireClubRole("Club Admin", "Coach", "Equipment Manager",
     res.json({
       data: {
         totals: { memberships: memberships.length, applications: applications.length },
-        memberships: statusCounts,
+        memberships: membershipCounts,
         roles: roleCounts,
         applications: applicationCounts,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/members", requireClubRole("Club Admin"), async (req, res, next) => {
+  try {
+    const filter = { clubId: req.params.clubId };
+    if (req.query.status) filter.status = req.query.status;
+    if (req.query.role) filter.role = req.query.role;
+    let members = await ClubMembership.find(filter)
+      .populate("userId", "name email")
+      .sort({ joinedAt: -1 });
+    if (req.query.search) {
+      const search = req.query.search.trim().toLowerCase();
+      members = members.filter(({ userId }) =>
+        userId?.name?.toLowerCase().includes(search) ||
+        userId?.email?.toLowerCase().includes(search)
+      );
+    }
+    res.json({ data: members });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/members/:memberId", requireClubRole("Club Admin"), async (req, res, next) => {
+  try {
+    const allowedRoles = ["Club Admin", "Coach", "Equipment Manager", "Member"];
+    const update = {};
+    if (req.body.status !== undefined) {
+      if (!["active", "suspended"].includes(req.body.status)) {
+        return res.status(400).json({ message: "Invalid membership status" });
+      }
+      update.status = req.body.status;
+    }
+    if (req.body.role !== undefined) {
+      if (!allowedRoles.includes(req.body.role)) {
+        return res.status(400).json({ message: "Invalid membership role" });
+      }
+      update.role = req.body.role;
+    }
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ message: "Status or role is required" });
+    }
+
+    const membership = await ClubMembership.findOneAndUpdate(
+      { _id: req.params.memberId, clubId: req.params.clubId },
+      { $set: update },
+      { returnDocument: "after", runValidators: true }
+    ).populate("userId", "name email");
+    if (!membership) return res.status(404).json({ message: "Club member not found" });
+    res.json({ data: membership });
   } catch (error) {
     next(error);
   }

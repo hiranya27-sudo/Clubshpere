@@ -1,69 +1,39 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import axios from "axios";
 
-const request = async (path, options = {}) => {
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+});
+
+api.interceptors.request.use((config) => {
   const token = localStorage.getItem("clubsphere_token");
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
-  if (response.status === 204) return null;
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || "Request failed");
-  return body;
-};
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
 export const eventApi = {
-  list: (clubId, params = {}) => {
-    const query = new URLSearchParams(params).toString();
-    return request(`/clubs/${clubId}/events${query ? `?${query}` : ""}`).then((body) => ({
-      events: body.data || [],
-      pagination: body.pagination,
-    }));
+  list: async (clubId, params = {}) => {
+    const { data } = await api.get(`/clubs/${clubId}/events`, { params });
+    return { events: data.data || [], pagination: data.pagination };
   },
-  create: (clubId, data) => request(`/clubs/${clubId}/events`, {
-    method: "POST",
-    body: JSON.stringify(data),
-  }),
-  get: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}`).then((body) => body.data || body),
-  update: (clubId, eventId, data) => request(`/clubs/${clubId}/events/${eventId}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  }),
-  register: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}/register`, {
-    method: "POST",
-  }),
-  cancel: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}/register`, {
-    method: "DELETE",
-  }),
-  fixtures: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}`),
-  addFixture: (clubId, eventId, data) => request(`/clubs/${clubId}/events/${eventId}/fixtures`, {
-    method: "POST",
-    body: JSON.stringify(data),
-  }),
-  updateFixture: (clubId, eventId, fixtureId, data) => request(
-    `/clubs/${clubId}/events/${eventId}/fixtures/${fixtureId}`,
-    { method: "PATCH", body: JSON.stringify(data) },
-  ),
-  listResults: (clubId, eventId) => request(`/clubs/${clubId}/events/${eventId}/results`),
-  recordResult: (clubId, eventId, data) => request(`/clubs/${clubId}/events/${eventId}/results`, {
-    method: "POST",
-    body: JSON.stringify(data),
-  }),
-};
-
-const api = {
-  get: (path) => request(path),
-  post: (path, data) => request(path, { method: "POST", body: JSON.stringify(data) }),
-  patch: (path, data) => request(path, { method: "PATCH", body: JSON.stringify(data) }),
-  put: (path, data) => request(path, { method: "PUT", body: JSON.stringify(data) }),
-  delete: (path, data) => request(path, {
-    method: "DELETE",
-    ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
-  }),
+  create: (clubId, data) => api.post(`/clubs/${clubId}/events`, data),
+  get: async (clubId, eventId) => {
+    const { data } = await api.get(`/clubs/${clubId}/events/${eventId}`);
+    return data.data || data;
+  },
+  update: (clubId, eventId, data) => api.put(`/clubs/${clubId}/events/${eventId}`, data),
+  register: (clubId, eventId) => api.post(`/clubs/${clubId}/events/${eventId}/register`),
+  cancel: (clubId, eventId) => api.delete(`/clubs/${clubId}/events/${eventId}/register`),
+  fixtures: (clubId, eventId) => eventApi.get(clubId, eventId),
+  addFixture: (clubId, eventId, data) => api.post(`/clubs/${clubId}/events/${eventId}/fixtures`, data),
+  updateFixture: (clubId, eventId, fixtureId, data) =>
+    api.patch(`/clubs/${clubId}/events/${eventId}/fixtures/${fixtureId}`, data),
+  listResults: async (clubId, eventId) => {
+    const { data } = await api.get(`/clubs/${clubId}/events/${eventId}/results`);
+    return data;
+  },
+  recordResult: (clubId, eventId, data) =>
+    api.post(`/clubs/${clubId}/events/${eventId}/results`, data),
+  checkIn: (clubId, eventId) => api.post(`/clubs/${clubId}/events/${eventId}/attendance/check-in`),
 };
 
 export default api;

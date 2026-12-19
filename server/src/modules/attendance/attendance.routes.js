@@ -1,8 +1,8 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import Attendance from "../../models/Attendance.js";
-import TrainingAttendance from "../../models/TrainingAttendance.js";
 import Event from "../../models/Event.js";
+import mongoose from "mongoose";
+import TrainingAttendance from "../../models/TrainingAttendance.js";
 import TrainingSession from "../../models/TrainingSession.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
@@ -11,6 +11,24 @@ import { emitClubEvent } from "../../sockets/index.js";
 const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
+
+router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
+  try {
+    const filter = { clubId: req.params.clubId };
+    if (req.params.eventId) {
+      const event = await Event.findOne({ _id: req.params.eventId, clubId: req.params.clubId });
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      filter.eventId = req.params.eventId;
+    }
+    const records = await Attendance.find(filter)
+      .populate("userId", "name email")
+      .populate("recordedBy", "name email")
+      .sort({ createdAt: -1 });
+    res.json({ data: records });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get("/summary", requireClubRole("Club Admin", "Coach"), async (req, res, next) => {
   try {
@@ -46,27 +64,6 @@ router.get("/summary", requireClubRole("Club Admin", "Coach"), async (req, res, 
         { sessions: 0, attendees: 0, absent: 0 }
       ),
     });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
-  try {
-    const filter = { clubId: req.params.clubId };
-    if (req.params.eventId) {
-      const event = await Event.findOne({
-        _id: req.params.eventId,
-        clubId: req.params.clubId,
-      });
-      if (!event) return res.status(404).json({ message: "Event not found" });
-      filter.eventId = req.params.eventId;
-    }
-    const records = await Attendance.find(filter)
-      .populate("userId", "name email")
-      .populate("recordedBy", "name email")
-      .sort({ createdAt: -1 });
-    res.json({ data: records });
   } catch (error) {
     next(error);
   }
@@ -172,5 +169,4 @@ router.post("/qr", async (req, res, next) => {
     next(error);
   }
 });
-
 export default router;

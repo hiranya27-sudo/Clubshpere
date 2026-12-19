@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Event from "../../models/Event.js";
+import Attendance from "../../models/Attendance.js";
 import EventRegistration from "../../models/EventRegistration.js";
 import CompetitionResult from "../../models/CompetitionResult.js";
 
@@ -47,9 +48,12 @@ export const createEvent = async (req, res, next) => {
     const event = await Event.create({
       ...req.body,
       ...(startDate ? { startDate } : {}),
+      ...(startDate ? { startAt: startDate } : {}),
       ...(endDate ? { endDate } : {}),
-      ...(venue !== undefined ? { venue } : {}),
+      ...(endDate ? { endAt: endDate } : {}),
+      ...(venue !== undefined ? { venue, location: venue } : {}),
       clubId: req.params.clubId,
+      createdBy: req.user.id,
     });
     res.status(201).json({ data: event });
   } catch (error) {
@@ -79,9 +83,12 @@ export const getEvent = async (req, res, next) => {
 export const updateEvent = async (req, res, next) => {
   try {
     const update = { ...req.body };
-    if (update.startAt) { update.startDate = update.startAt; delete update.startAt; }
-    if (update.endAt) { update.endDate = update.endAt; delete update.endAt; }
-    if (update.location !== undefined) { update.venue = update.location; delete update.location; }
+    if (update.startAt) update.startDate = update.startAt;
+    if (update.startDate) update.startAt = update.startDate;
+    if (update.endAt) update.endDate = update.endAt;
+    if (update.endDate) update.endAt = update.endDate;
+    if (update.location !== undefined) update.venue = update.location;
+    if (update.venue !== undefined) update.location = update.venue;
     const event = await Event.findOneAndUpdate(
       { _id: req.params.eventId, clubId: req.params.clubId },
       update,
@@ -105,6 +112,7 @@ export const deleteEvent = async (req, res, next) => {
     });
     if (!event) return res.status(404).json({ message: "Event not found" });
     await Promise.all([
+      Attendance.deleteMany({ eventId: event._id, clubId: req.params.clubId }),
       EventRegistration.deleteMany({ eventId: event._id }),
       CompetitionResult.deleteMany({ eventId: event._id }),
     ]);

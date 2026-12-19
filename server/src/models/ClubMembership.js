@@ -10,10 +10,10 @@ const clubMembershipSchema = new mongoose.Schema(
       default: "Member",
     },
     status: { type: String, enum: ["active", "suspended"], default: "active" },
+    joinedAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );
 
 clubMembershipSchema.index({ userId: 1, clubId: 1 }, { unique: true });
-
 export default mongoose.model("ClubMembership", clubMembershipSchema);

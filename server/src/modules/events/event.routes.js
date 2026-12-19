@@ -1,5 +1,5 @@
-import express from "express";
-import { requireAuth, requireClubRole, requireActiveMembership } from "../../middleware/auth.js";
+import { Router } from "express";
+import { requireAuth, requireActiveMembership, requireClubRole } from "../../middleware/auth.js";
 import {
   addFixture,
   cancelRegistration,
@@ -15,69 +15,23 @@ import {
   updateFixture,
 } from "./event.controller.js";
 
-const router = express.Router();
+const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
 
-router.get("/clubs/:clubId/events", requireActiveMembership, listEvents);
-router.post(
-  "/clubs/:clubId/events",
-  requireClubRole("Club Admin", "Coach"),
-  createEvent,
-);
-router.get("/clubs/:clubId/events/:eventId", requireActiveMembership, getEvent);
-router.put(
-  "/clubs/:clubId/events/:eventId",
-  requireClubRole("Club Admin", "Coach"),
-  updateEvent,
-);
-router.patch(
-  "/clubs/:clubId/events/:eventId",
-  requireClubRole("Club Admin", "Coach"),
-  updateEvent,
-);
-router.delete(
-  "/clubs/:clubId/events/:eventId",
-  requireClubRole("Club Admin"),
-  deleteEvent,
-);
+router.get("/", requireActiveMembership, listEvents);
+router.post("/", requireClubRole("Club Admin", "Coach"), createEvent);
+router.get("/:eventId", requireActiveMembership, getEvent);
+router.put("/:eventId", requireClubRole("Club Admin", "Coach"), updateEvent);
+router.patch("/:eventId", requireClubRole("Club Admin", "Coach"), updateEvent);
+router.delete("/:eventId", requireClubRole("Club Admin"), deleteEvent);
 
-router.post(
-  "/clubs/:clubId/events/:eventId/register",
-  requireActiveMembership,
-  registerForEvent,
-);
-router.delete(
-  "/clubs/:clubId/events/:eventId/register",
-  requireActiveMembership,
-  cancelRegistration,
-);
-router.get(
-  "/clubs/:clubId/events/:eventId/registrations",
-  requireClubRole("Club Admin", "Coach"),
-  listRegistrations,
-);
-
-router.post(
-  "/clubs/:clubId/events/:eventId/fixtures",
-  requireClubRole("Club Admin", "Coach"),
-  addFixture,
-);
-router.patch(
-  "/clubs/:clubId/events/:eventId/fixtures/:fixtureId",
-  requireClubRole("Club Admin", "Coach"),
-  updateFixture,
-);
-
-router.post(
-  "/clubs/:clubId/events/:eventId/results",
-  requireClubRole("Club Admin", "Coach"),
-  recordResult,
-);
-router.get(
-  "/clubs/:clubId/events/:eventId/results",
-  requireActiveMembership,
-  listResults,
-);
+router.post("/:eventId/register", requireActiveMembership, registerForEvent);
+router.delete("/:eventId/register", requireActiveMembership, cancelRegistration);
+router.get("/:eventId/registrations", requireClubRole("Club Admin", "Coach"), listRegistrations);
+router.post("/:eventId/fixtures", requireClubRole("Club Admin", "Coach"), addFixture);
+router.patch("/:eventId/fixtures/:fixtureId", requireClubRole("Club Admin", "Coach"), updateFixture);
+router.post("/:eventId/results", requireClubRole("Club Admin", "Coach"), recordResult);
+router.get("/:eventId/results", requireActiveMembership, listResults);
 
 export default router;

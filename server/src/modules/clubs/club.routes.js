@@ -31,7 +31,6 @@ router.get("/:clubId/membership-stats", requireClubRole("Club Admin", "Coach", "
     next(error);
   }
 });
-
 router.post("/", async (req, res, next) => {
   try {
     const { name, sport, description } = req.body;

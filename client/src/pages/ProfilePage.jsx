@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 
@@ -8,13 +8,28 @@ export default function ProfilePage() {
   const [form, setForm] = useState({ phone: "", position: "", jerseyNumber: "", bio: "" });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [members, setMembers] = useState([]);
+  const [memberError, setMemberError] = useState("");
+
+  const loadProfiles = useCallback((query = "") =>
+    api
+      .get(`/clubs/${clubId}/profiles${query}`)
+      .then(({ data }) => setProfiles(data.data))
+      .catch((err) => setError(err.response?.data?.message || "Unable to load profiles")),
+  [clubId]);
+
+  const loadMembers = useCallback(() =>
+    api
+      .get(`/clubs/${clubId}/membership-applications/members`)
+      .then(({ data }) => setMembers(data.data))
+      .catch((err) => setMemberError(err.response?.data?.message || "Unable to load members")),
+  [clubId]);
 
   useEffect(() => {
-    api
-      .get(`/clubs/${clubId}/profiles`)
-      .then(({ data }) => setProfiles(data.data))
-      .catch((err) => setError(err.response?.data?.message || "Unable to load profiles"));
-  }, [clubId]);
+    loadProfiles();
+    loadMembers();
+  }, [clubId, loadMembers, loadProfiles]);
 
   const saveProfile = async (event) => {
     event.preventDefault();
@@ -49,6 +64,10 @@ export default function ProfilePage() {
       <section className="grid">
         <div className="card">
           <h2>Club members</h2>
+          <label>Search members
+            <input value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <button type="button" className="secondary" onClick={() => loadProfiles(search ? `?search=${encodeURIComponent(search)}&limit=100` : "?limit=100")}>Search</button>
           {profiles.length === 0 ? <p>No profiles yet.</p> : (
             <ul>
               {profiles.map((profile) => (
@@ -75,6 +94,22 @@ export default function ProfilePage() {
           </form>
         </div>
       </section>
+      {members.length > 0 && (
+        <section className="card" style={{ marginTop: "20px" }}>
+          <h2>Membership management</h2>
+          {memberError && <p className="error">{memberError}</p>}
+          <ul>
+            {members.map((membership) => (
+              <li key={membership._id}>
+                <div>
+                  <strong>{membership.userId?.name || "Member"}</strong>
+                  <span>{membership.role} - {membership.status}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

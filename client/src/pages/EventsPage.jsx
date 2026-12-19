@@ -1,42 +1,63 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { eventApi } from "../services/api";
 
 const emptyEvent = {
   title: "",
   description: "",
   category: "Other",
-  startDate: "",
-  endDate: "",
-  venue: "",
+  startAt: "",
+  endAt: "",
+  location: "",
   capacity: "",
-  status: "draft",
+  status: "scheduled",
 };
 
-export default function EventsPage({ clubId }) {
+export default function EventsPage() {
+  const { clubId } = useParams();
   const [events, setEvents] = useState([]);
   const [filters, setFilters] = useState({ search: "", category: "", status: "" });
   const [form, setForm] = useState(emptyEvent);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   const loadEvents = async () => {
-    if (!clubId) return;
     try {
       const result = await eventApi.list(clubId, filters);
       setEvents(result.events);
       setError("");
-    } catch (err) {
-      setError(err.message);
+    } catch (loadError) {
+      setError(loadError.response?.data?.message || loadError.message);
     }
   };
 
   useEffect(() => {
-    loadEvents();
-  }, [clubId, filters.category, filters.status]);
+    let active = true;
+    const fetchEvents = async () => {
+      try {
+        const result = await eventApi.list(clubId, filters);
+        if (!active) return;
+        setEvents(result.events);
+        setError("");
+      } catch (loadError) {
+        if (active) setError(loadError.response?.data?.message || loadError.message);
+      }
+    };
+    fetchEvents();
+    return () => {
+      active = false;
+    };
+  }, [clubId, filters]);
 
   const submitEvent = async (event) => {
     event.preventDefault();
+    setError("");
+    setMessage("");
+    if (new Date(form.endAt) < new Date(form.startAt)) {
+      setError("End date must be after the start date");
+      return;
+    }
     try {
       await eventApi.create(clubId, {
         ...form,
@@ -45,24 +66,40 @@ export default function EventsPage({ clubId }) {
       setForm(emptyEvent);
       setShowForm(false);
       await loadEvents();
-    } catch (err) {
-      setError(err.message);
+      setMessage("Event created");
+    } catch (submitError) {
+      setError(submitError.response?.data?.message || submitError.message);
+    }
+  };
+
+  const checkIn = async (eventId) => {
+    setError("");
+    setMessage("");
+    try {
+      await eventApi.checkIn(clubId, eventId);
+      setMessage("Checked in successfully");
+    } catch (checkInError) {
+      setError(checkInError.response?.data?.message || checkInError.message);
     }
   };
 
   return (
-    <main>
+    <main className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Member 4</p>
+          <p className="eyebrow">Club events</p>
           <h1>Events & tournaments</h1>
         </div>
-        <button onClick={() => setShowForm((value) => !value)}>
-          {showForm ? "Cancel" : "Create event"}
-        </button>
+        <div className="actions">
+          <Link className="link-button" to="/clubs">Back to clubs</Link>
+          <button onClick={() => setShowForm((value) => !value)}>
+            {showForm ? "Cancel" : "Create event"}
+          </button>
+        </div>
       </header>
 
-      {error && <div className="error">{error}</div>}
+      {error && <p className="error">{error}</p>}
+      {message && <p>{message}</p>}
 
       <section className="filters">
         <input
@@ -90,6 +127,7 @@ export default function EventsPage({ clubId }) {
           onChange={(event) => setFilters({ ...filters, status: event.target.value })}
         >
           <option value="">All statuses</option>
+          <option value="scheduled">Scheduled</option>
           <option value="draft">Draft</option>
           <option value="published">Published</option>
           <option value="completed">Completed</option>
@@ -101,17 +139,17 @@ export default function EventsPage({ clubId }) {
         <form className="card form-grid" onSubmit={submitEvent}>
           <input required placeholder="Event title" value={form.title}
             onChange={(event) => setForm({ ...form, title: event.target.value })} />
-          <input required type="datetime-local" value={form.startDate}
-            onChange={(event) => setForm({ ...form, startDate: event.target.value })} />
-          <input required type="datetime-local" value={form.endDate}
-            onChange={(event) => setForm({ ...form, endDate: event.target.value })} />
+          <input required type="datetime-local" value={form.startAt}
+            onChange={(event) => setForm({ ...form, startAt: event.target.value })} />
+          <input required type="datetime-local" value={form.endAt}
+            onChange={(event) => setForm({ ...form, endAt: event.target.value })} />
           <select value={form.category}
             onChange={(event) => setForm({ ...form, category: event.target.value })}>
             <option>Football</option><option>Basketball</option><option>Cricket</option>
             <option>Athletics</option><option>Other</option>
           </select>
-          <input placeholder="Venue" value={form.venue}
-            onChange={(event) => setForm({ ...form, venue: event.target.value })} />
+          <input placeholder="Location" value={form.location}
+            onChange={(event) => setForm({ ...form, location: event.target.value })} />
           <input type="number" min="1" placeholder="Capacity" value={form.capacity}
             onChange={(event) => setForm({ ...form, capacity: event.target.value })} />
           <textarea placeholder="Description" value={form.description}
@@ -127,11 +165,14 @@ export default function EventsPage({ clubId }) {
             <h2>{item.title}</h2>
             <p>{item.description || "No description"}</p>
             <dl>
-              <div><dt>Starts</dt><dd>{new Date(item.startDate).toLocaleString()}</dd></div>
-              <div><dt>Venue</dt><dd>{item.venue || "TBA"}</dd></div>
+              <div><dt>Starts</dt><dd>{new Date(item.startAt || item.startDate).toLocaleString()}</dd></div>
+              <div><dt>Location</dt><dd>{item.location || item.venue || "TBA"}</dd></div>
             </dl>
             <span className={`status ${item.status}`}>{item.status}</span>
-            <Link className="detail-link" to={`/clubs/${clubId}/events/${item._id}`}>View details</Link>
+            <div className="actions">
+              <Link className="detail-link" to={`/clubs/${clubId}/events/${item._id}`}>View details</Link>
+              <button type="button" className="secondary" onClick={() => checkIn(item._id)}>Check in</button>
+            </div>
           </article>
         ))}
         {!events.length && <p className="empty">No events found for this club.</p>}
