@@ -126,8 +126,6 @@ describe("Member 2 membership and communication API", () => {
     expect(membership).not.toBeNull();
     expect(membership.status).toBe("active");
   });
-<<<<<<< HEAD
-
   it("searches and paginates profiles and suspends or changes a member", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Member Admin",
@@ -226,6 +224,4 @@ describe("Member 2 membership and communication API", () => {
       .set("Authorization", `Bearer ${admin.body.data.token}`);
     expect(deleted.statusCode).toBe(204);
   });
-=======
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 });

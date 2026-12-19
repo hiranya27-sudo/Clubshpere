@@ -2,17 +2,12 @@ import { Router } from "express";
 import Club from "../../models/Club.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
-<<<<<<< HEAD
-=======
 import MembershipApplication from "../../models/MembershipApplication.js";
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 
 const router = Router();
 
 router.use(requireAuth);
 
-<<<<<<< HEAD
-=======
 router.get("/:clubId/membership-stats", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
   try {
     const [memberships, applications] = await Promise.all([
@@ -36,8 +31,6 @@ router.get("/:clubId/membership-stats", requireClubRole("Club Admin", "Coach", "
     next(error);
   }
 });
-
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 router.post("/", async (req, res, next) => {
   try {
     const { name, sport, description } = req.body;

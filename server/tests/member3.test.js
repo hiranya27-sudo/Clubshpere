@@ -1,28 +1,20 @@
 import request from "supertest";
-<<<<<<< HEAD
-import mongoose from "mongoose";
-=======
 import http from "node:http";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
 import { io as createSocketClient } from "socket.io-client";
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 import app from "../src/app.js";
 import Event from "../src/models/Event.js";
 import Attendance from "../src/models/Attendance.js";
 import User from "../src/models/User.js";
 import Club from "../src/models/Club.js";
 import ClubMembership from "../src/models/ClubMembership.js";
-<<<<<<< HEAD
-import { connectDatabase } from "../src/config/db.js";
-=======
 import TrainingSession from "../src/models/TrainingSession.js";
 import TrainingAttendance from "../src/models/TrainingAttendance.js";
 import Equipment from "../src/models/Equipment.js";
 import EquipmentAllocation from "../src/models/EquipmentAllocation.js";
 import { connectDatabase } from "../src/config/db.js";
 import { initSockets } from "../src/sockets/index.js";
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 
 describe("Member 3 events and attendance API", () => {
   beforeAll(async () => {
@@ -38,13 +30,10 @@ describe("Member 3 events and attendance API", () => {
       ClubMembership.deleteMany({}),
       Event.deleteMany({}),
       Attendance.deleteMany({}),
-<<<<<<< HEAD
-=======
       TrainingSession.deleteMany({}),
       TrainingAttendance.deleteMany({}),
       Equipment.deleteMany({}),
       EquipmentAllocation.deleteMany({}),
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
     ]);
   });
 
@@ -133,9 +122,6 @@ describe("Member 3 events and attendance API", () => {
     expect(records.statusCode).toBe(200);
     expect(records.body.data).toHaveLength(1);
   });
-<<<<<<< HEAD
-=======
-
   it("rejects an event whose end is before its start", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Date Admin",
@@ -278,5 +264,4 @@ describe("Member 3 events and attendance API", () => {
       await new Promise((resolve) => socketServer.close(resolve));
     }
   });
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 });

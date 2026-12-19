@@ -18,9 +18,9 @@ export default function MemberDashboardPage() {
         api.get(`/clubs/${clubId}/notifications`),
         api.get(`/clubs/${clubId}/announcements`),
       ]);
-      setStats(statsResult.data);
-      setNotifications(notificationResult.data);
-      setAnnouncements(announcementResult.data);
+      setStats(statsResult.data.data);
+      setNotifications(notificationResult.data.data);
+      setAnnouncements(announcementResult.data.data);
       setError("");
     } catch (loadError) {
       setError(loadError.message);
@@ -28,9 +28,26 @@ export default function MemberDashboardPage() {
   };
 
   useEffect(() => {
-    load();
+    let active = true;
+    const fetchDashboard = async () => {
+      try {
+        const [statsResult, notificationResult, announcementResult] = await Promise.all([
+          api.get(`/clubs/${clubId}/membership-applications/stats`),
+          api.get(`/clubs/${clubId}/notifications`),
+          api.get(`/clubs/${clubId}/announcements`),
+        ]);
+        if (!active) return;
+        setStats(statsResult.data);
+        setNotifications(notificationResult.data);
+        setAnnouncements(announcementResult.data);
+        setError("");
+      } catch (loadError) {
+        if (active) setError(loadError.response?.data?.message || "Unable to load dashboard");
+      }
+    };
+    fetchDashboard();
     const token = localStorage.getItem("clubsphere_token");
-    if (!token) return undefined;
+    if (!token) return () => { active = false; };
     const socket = connectSocket(token);
     joinClubRoom(clubId);
     socket.on("announcement:new", (payload) => {
@@ -40,6 +57,7 @@ export default function MemberDashboardPage() {
       setNotifications((current) => [payload.notification, ...current]);
     });
     return () => {
+      active = false;
       socket.off("announcement:new");
       socket.off("notification:new");
       disconnectSocket();

@@ -1,30 +1,35 @@
 import { Router } from "express";
-<<<<<<< HEAD
 import Attendance from "../../models/Attendance.js";
 import Event from "../../models/Event.js";
-import ClubMembership from "../../models/ClubMembership.js";
-import { requireAuth, requireClubRole } from "../../middleware/auth.js";
-=======
 import mongoose from "mongoose";
-import Attendance from "../../models/Attendance.js";
 import TrainingAttendance from "../../models/TrainingAttendance.js";
-import Event from "../../models/Event.js";
 import TrainingSession from "../../models/TrainingSession.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import { requireAuth, requireClubRole } from "../../middleware/auth.js";
 import { emitClubEvent } from "../../sockets/index.js";
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 
 const router = Router({ mergeParams: true });
 
 router.use(requireAuth);
 
-<<<<<<< HEAD
 router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
   try {
     const filter = { clubId: req.params.clubId };
-    if (req.params.eventId) filter.eventId = req.params.eventId;
-=======
+    if (req.params.eventId) {
+      const event = await Event.findOne({ _id: req.params.eventId, clubId: req.params.clubId });
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      filter.eventId = req.params.eventId;
+    }
+    const records = await Attendance.find(filter)
+      .populate("userId", "name email")
+      .populate("recordedBy", "name email")
+      .sort({ createdAt: -1 });
+    res.json({ data: records });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/summary", requireClubRole("Club Admin", "Coach"), async (req, res, next) => {
   try {
     const sessions = await TrainingSession.find({ clubId: req.params.clubId })
@@ -64,28 +69,6 @@ router.get("/summary", requireClubRole("Club Admin", "Coach"), async (req, res, 
   }
 });
 
-router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
-  try {
-    const filter = { clubId: req.params.clubId };
-    if (req.params.eventId) {
-      const event = await Event.findOne({
-        _id: req.params.eventId,
-        clubId: req.params.clubId,
-      });
-      if (!event) return res.status(404).json({ message: "Event not found" });
-      filter.eventId = req.params.eventId;
-    }
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
-    const records = await Attendance.find(filter)
-      .populate("userId", "name email")
-      .populate("recordedBy", "name email")
-      .sort({ createdAt: -1 });
-    res.json({ data: records });
-  } catch (error) {
-    next(error);
-  }
-});
-
 router.post("/", requireClubRole("Club Admin", "Coach"), async (req, res, next) => {
   try {
     const eventId = req.params.eventId || req.body.eventId;
@@ -113,11 +96,8 @@ router.post("/", requireClubRole("Club Admin", "Coach"), async (req, res, next) 
       },
       { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
-<<<<<<< HEAD
-=======
     const io = req.app.get("io");
     if (io) emitClubEvent(io, req.params.clubId, "attendance:created", record);
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
     res.status(201).json({ data: record });
   } catch (error) {
     next(error);
@@ -143,19 +123,14 @@ router.post("/check-in", async (req, res, next) => {
       { $set: { status: "present", recordedBy: req.user.id } },
       { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
-<<<<<<< HEAD
-=======
     const io = req.app.get("io");
     if (io) emitClubEvent(io, req.params.clubId, "attendance:created", record);
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
     res.status(201).json({ data: record });
   } catch (error) {
     next(error);
   }
 });
 
-<<<<<<< HEAD
-=======
 router.post("/qr", async (req, res, next) => {
   try {
     const { sessionId } = req.body;
@@ -194,6 +169,4 @@ router.post("/qr", async (req, res, next) => {
     next(error);
   }
 });
-
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 export default router;

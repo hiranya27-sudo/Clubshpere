@@ -1,10 +1,5 @@
 node_modules/
-<<<<<<< HEAD
 .env
 dist/
-=======
-dist/
-.env
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 coverage/
 *.log

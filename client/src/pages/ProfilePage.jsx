@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 import { useCallback, useEffect, useState } from "react";
-=======
-import { useEffect, useState } from "react";
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 
@@ -12,7 +8,6 @@ export default function ProfilePage() {
   const [form, setForm] = useState({ phone: "", position: "", jerseyNumber: "", bio: "" });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-<<<<<<< HEAD
   const [search, setSearch] = useState("");
   const [members, setMembers] = useState([]);
   const [memberError, setMemberError] = useState("");
@@ -35,15 +30,6 @@ export default function ProfilePage() {
     loadProfiles();
     loadMembers();
   }, [clubId, loadMembers, loadProfiles]);
-=======
-
-  useEffect(() => {
-    api
-      .get(`/clubs/${clubId}/profiles`)
-      .then(({ data }) => setProfiles(data.data))
-      .catch((err) => setError(err.response?.data?.message || "Unable to load profiles"));
-  }, [clubId]);
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
 
   const saveProfile = async (event) => {
     event.preventDefault();
@@ -78,13 +64,10 @@ export default function ProfilePage() {
       <section className="grid">
         <div className="card">
           <h2>Club members</h2>
-<<<<<<< HEAD
           <label>Search members
             <input value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
           <button type="button" className="secondary" onClick={() => loadProfiles(search ? `?search=${encodeURIComponent(search)}&limit=100` : "?limit=100")}>Search</button>
-=======
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
           {profiles.length === 0 ? <p>No profiles yet.</p> : (
             <ul>
               {profiles.map((profile) => (
@@ -111,7 +94,6 @@ export default function ProfilePage() {
           </form>
         </div>
       </section>
-<<<<<<< HEAD
       {members.length > 0 && (
         <section className="card" style={{ marginTop: "20px" }}>
           <h2>Membership management</h2>
@@ -128,8 +110,6 @@ export default function ProfilePage() {
           </ul>
         </section>
       )}
-=======
->>>>>>> 28c753a779cf90b38713c3add6932108d53c9c6b
     </main>
   );
 }
