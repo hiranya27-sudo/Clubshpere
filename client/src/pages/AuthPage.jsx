@@ -14,11 +14,18 @@ export default function AuthPage() {
     email: "",
     password: "",
   });
+
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setError("");
+    setIsSubmitting(true);
 
     try {
       if (mode === "login") {
@@ -35,7 +42,17 @@ export default function AuthPage() {
       setError(
         err.response?.data?.message || "Unable to authenticate"
       );
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const changeMode = (nextMode) => {
+    if (isSubmitting || nextMode === mode) return;
+
+    setMode(nextMode);
+    setError("");
+    setShowPassword(false);
   };
 
   return (
@@ -48,7 +65,9 @@ export default function AuthPage() {
 
         <div className="auth-heading">
           <h2>
-            {mode === "login" ? "Welcome back" : "Create your account"}
+            {mode === "login"
+              ? "Welcome back"
+              : "Create your account"}
           </h2>
 
           <p>
@@ -63,7 +82,8 @@ export default function AuthPage() {
             type="button"
             aria-pressed={mode === "login"}
             className={mode === "login" ? "active" : ""}
-            onClick={() => setMode("login")}
+            onClick={() => changeMode("login")}
+            disabled={isSubmitting}
           >
             Login
           </button>
@@ -72,13 +92,18 @@ export default function AuthPage() {
             type="button"
             aria-pressed={mode === "register"}
             className={mode === "register" ? "active" : ""}
-            onClick={() => setMode("register")}
+            onClick={() => changeMode("register")}
+            disabled={isSubmitting}
           >
             Register
           </button>
         </div>
 
-        <form onSubmit={submit} className="auth-form">
+        <form
+          onSubmit={submit}
+          className="auth-form"
+          aria-busy={isSubmitting}
+        >
           {mode === "register" && (
             <label>
               Full name
@@ -108,24 +133,40 @@ export default function AuthPage() {
             />
           </label>
 
-          <label>
-            Password
-            <input
-              required
-              type="password"
-              minLength={8}
-              autoComplete={
-                mode === "login"
-                  ? "current-password"
-                  : "new-password"
-              }
-              placeholder="Enter your password"
-              value={form.password}
-              onChange={(e) =>
-                setForm({ ...form, password: e.target.value })
-              }
-            />
-          </label>
+          <div className="auth-password-field">
+            <label htmlFor="auth-password">Password</label>
+
+            <div className="auth-password-control">
+              <input
+                id="auth-password"
+                required
+                type={showPassword ? "text" : "password"}
+                minLength={8}
+                autoComplete={
+                  mode === "login"
+                    ? "current-password"
+                    : "new-password"
+                }
+                placeholder="Enter your password"
+                value={form.password}
+                onChange={(e) =>
+                  setForm({ ...form, password: e.target.value })
+                }
+              />
+
+              <button
+                type="button"
+                className="auth-password-toggle"
+                aria-controls="auth-password"
+                aria-label={
+                  showPassword ? "Hide password" : "Show password"
+                }
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
 
           {error && (
             <p className="error auth-error" role="alert">
@@ -133,8 +174,16 @@ export default function AuthPage() {
             </p>
           )}
 
-          <button type="submit" className="auth-submit">
-            {mode === "login" ? "Sign in" : "Create account"}
+          <button
+            type="submit"
+            className="auth-submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign in"
+                : "Create account"}
           </button>
         </form>
       </section>
