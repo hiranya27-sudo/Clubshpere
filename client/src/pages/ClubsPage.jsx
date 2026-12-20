@@ -10,6 +10,7 @@ export default function ClubsPage() {
   const [clubSummaries, setClubSummaries] = useState({});
   const [search, setSearch] = useState("");
   const [sportFilter, setSportFilter] = useState("");
+  const [sortOrder, setSortOrder] = useState("default");
   const [form, setForm] = useState({ name: "", sport: "", description: "" });
   const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -119,14 +120,30 @@ const createClub = async (event) => {
   const sports = [...new Set(clubs.map((club) => club.sport).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right));
   const filteredClubs = clubs.filter((club) => {
-    const searchText = search.trim().toLowerCase();
-    return (
-      (!sportFilter || club.sport === sportFilter) &&
-      (!searchText ||
-        `${club.name} ${club.sport} ${club.description || ""}`.toLowerCase().includes(searchText))
-    );
-  });
+  const searchText = search.trim().toLowerCase();
 
+  return (
+    (!sportFilter || club.sport === sportFilter) &&
+    (!searchText ||
+      `${club.name} ${club.sport} ${club.description || ""}`
+        .toLowerCase()
+        .includes(searchText))
+  );
+});
+
+if (sortOrder === "az") {
+  filteredClubs.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+if (sortOrder === "za") {
+  filteredClubs.sort((a, b) => b.name.localeCompare(a.name));
+}
+
+const resetFilters = () => {
+  setSearch("");
+  setSportFilter("");
+  setSortOrder("default");
+};
   return (
     <main className="page clubs-page">
       <header>
@@ -147,27 +164,73 @@ const createClub = async (event) => {
             )}
           </div>
           {clubs.length > 0 && (
-            <div className="club-directory-tools">
-              <label>
-                Search clubs
-                <input
-                  type="search"
-                  placeholder="Search name or sport"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </label>
-              <label>
-                Sport
-                <select value={sportFilter} onChange={(event) => setSportFilter(event.target.value)}>
-                  <option value="">All sports</option>
-                  {sports.map((sport) => (
-                    <option key={sport} value={sport}>{sport}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
+  <>
+    <div className="club-directory-tools club-filter-tools">
+      <label>
+        Search clubs
+        <input
+          type="search"
+          placeholder="Search name or sport"
+          value={search}
+          onChange={(event) =>
+            setSearch(event.target.value)
+          }
+        />
+      </label>
+
+      <label>
+        Sport
+        <select
+          value={sportFilter}
+          onChange={(event) =>
+            setSportFilter(event.target.value)
+          }
+        >
+          <option value="">All sports</option>
+
+          {sports.map((sport) => (
+            <option key={sport} value={sport}>
+              {sport}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label>
+        Sort by
+        <select
+          value={sortOrder}
+          onChange={(event) =>
+            setSortOrder(event.target.value)
+          }
+        >
+          <option value="default">Default</option>
+          <option value="az">Name (A-Z)</option>
+          <option value="za">Name (Z-A)</option>
+        </select>
+      </label>
+    </div>
+
+    <div className="club-filter-results">
+      <span role="status">
+        Showing {filteredClubs.length} of {clubs.length} clubs
+      </span>
+
+      <button
+        type="button"
+        className="club-reset-filters"
+        onClick={resetFilters}
+        disabled={
+          !search &&
+          !sportFilter &&
+          sortOrder === "default"
+        }
+      >
+        Reset filters
+      </button>
+    </div>
+  </>
+)}
           {clubs.length === 0 ? (
             <div className="club-directory-empty">
               <strong>You have not joined or created a club yet</strong>

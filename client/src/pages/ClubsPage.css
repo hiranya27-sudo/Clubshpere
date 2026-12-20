@@ -225,3 +225,37 @@ main.clubs-page {
   border-radius: 8px;
   font-size: 14px;
 }
+.clubs-page .club-filter-tools {
+  grid-template-columns:
+    minmax(0, 1.5fr)
+    minmax(0, 1fr)
+    minmax(0, 1fr);
+}
+
+.club-filter-results {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: #667085;
+}
+
+.club-filter-results .club-reset-filters {
+  background: #eaf0ff;
+  color: #3157d5;
+  font-size: 13px;
+}
+
+.club-reset-filters:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1000px) {
+  .clubs-page .club-filter-tools {
+    grid-template-columns: 1fr;
+  }
+}
