@@ -12,6 +12,8 @@ export default function ClubsPage() {
   const [sportFilter, setSportFilter] = useState("");
   const [form, setForm] = useState({ name: "", sport: "", description: "" });
   const [error, setError] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [success, setSuccess] = useState("");
 
   const loadClubs = async () => {
     try {
@@ -61,17 +63,48 @@ export default function ClubsPage() {
     };
   }, []);
 
-  const createClub = async (event) => {
-    event.preventDefault();
-    setError("");
-    try {
-      await api.post("/clubs", form);
-      setForm({ name: "", sport: "", description: "" });
-      loadClubs();
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to create club");
-    }
+  
+const createClub = async (event) => {
+  event.preventDefault();
+
+  if (isCreating) return;
+
+  setError("");
+  setSuccess("");
+
+  const cleanForm = {
+    name: form.name.trim(),
+    sport: form.sport.trim(),
+    description: form.description.trim(),
   };
+
+  if (!cleanForm.name || !cleanForm.sport) {
+    setError("Please enter a valid club name and sport.");
+    return;
+  }
+
+  setIsCreating(true);
+
+  try {
+    await api.post("/clubs", cleanForm);
+
+    setForm({
+      name: "",
+      sport: "",
+      description: "",
+    });
+
+    setSuccess("Club created successfully!");
+    await loadClubs();
+  } catch (err) {
+    setError(
+      err.response?.data?.message || "Unable to create club"
+    );
+  } finally {
+    setIsCreating(false);
+  }
+};
+
 
   const sportEmoji = {
     badminton: "🏸",
@@ -95,7 +128,7 @@ export default function ClubsPage() {
   });
 
   return (
-    <main className="clubs-page class">
+    <main className="page clubs-page">
       <header>
         <div><strong>ClubSphere</strong><span>{user?.name}</span></div>
         <button className="secondary" onClick={logout}>Logout</button>
@@ -192,13 +225,63 @@ export default function ClubsPage() {
         </div>
         <div className="card">
           <h2>Create club</h2>
-          <form onSubmit={createClub}>
-            <label>Club name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label>Sport<input required value={form.sport} onChange={(e) => setForm({ ...form, sport: e.target.value })} /></label>
-            <label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-            {error && <p className="error">{error}</p>}
-            <button type="submit">Create club</button>
-          </form>
+          
+<form onSubmit={createClub} aria-busy={isCreating}>
+  <label>
+    Club name
+    <input
+      required
+      disabled={isCreating}
+      placeholder="e.g. University Badminton Club"
+      value={form.name}
+      onChange={(e) =>
+        setForm({ ...form, name: e.target.value })
+      }
+    />
+  </label>
+
+  <label>
+    Sport
+    <input
+      required
+      disabled={isCreating}
+      placeholder="e.g. Badminton"
+      value={form.sport}
+      onChange={(e) =>
+        setForm({ ...form, sport: e.target.value })
+      }
+    />
+  </label>
+
+  <label>
+    Description (optional)
+    <textarea
+      disabled={isCreating}
+      placeholder="Describe your sports club..."
+      value={form.description}
+      onChange={(e) =>
+        setForm({ ...form, description: e.target.value })
+      }
+    />
+  </label>
+
+  {error && (
+    <p className="error" role="alert">
+      {error}
+    </p>
+  )}
+
+  {success && (
+    <p className="club-success-message" role="status">
+      {success}
+    </p>
+  )}
+
+  <button type="submit" disabled={isCreating}>
+    {isCreating ? "Creating club..." : "Create club"}
+  </button>
+</form>
+
         </div>
       </section>
     </main>
