@@ -89,6 +89,12 @@ dd { margin: 0; }
 .coach-email { color: #667085; font-size: 13px; overflow-wrap: anywhere; }
 .coach-card button { justify-self: start; }
 .coach-assignment-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding-top: 18px; margin-top: 20px; border-top: 1px solid #e5eaf2; }
+.coach-registration-form { grid-template-columns: 1fr; }
+.coach-form-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.coach-form-heading h3 { margin: 0; }
+.coach-form-heading span { color: #667085; font-size: 13px; }
+.coach-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.coach-bio-field { grid-column: 1 / -1; }
 .clubs-main-card { min-width: 0; }
 .club-directory-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); gap: 12px; margin: 16px 0; }
 .club-directory-empty { padding: 30px 16px; text-align: center; color: #667085; }
@@ -160,6 +166,8 @@ nav input { width: 260px; }
   .form-grid textarea, .form-grid button { grid-column: auto; }
   .fixture { grid-template-columns: 1fr 1fr; }
   .coach-assignment-form { grid-template-columns: 1fr; }
+  .coach-form-grid { grid-template-columns: 1fr; }
+  .coach-bio-field { grid-column: auto; }
   .club-directory-tools, .equipment-layout--managed { grid-template-columns: 1fr; }
   .club-card-grid { grid-template-columns: 1fr; }
   .club-card-header { align-items: flex-start; }

@@ -90,6 +90,50 @@ describe("Member 2 membership and communication API", () => {
     expect(denied.statusCode).toBe(403);
   });
 
+  it("registers a dedicated coach account with a club profile", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Real Coach Admin",
+      email: "real-coach-admin@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Coach Registration Club", sport: "Cricket" });
+
+    const registered = await request(app)
+      .post(`/api/clubs/${club.body.data._id}/membership-applications/coaches`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({
+        name: "Nuwan Sampath",
+        email: "nuwan.sampath@example.lk",
+        phone: "0771234567",
+        position: "Cricket batting coach",
+        bio: "Specializes in batting technique and youth development.",
+      });
+
+    expect(registered.statusCode).toBe(201);
+    expect(registered.body.data.coach.name).toBe("Nuwan Sampath");
+    expect(registered.body.data.temporaryPassword).toHaveLength(12);
+    expect(registered.body.data.profile).toMatchObject({
+      phone: "0771234567",
+      position: "Cricket batting coach",
+      bio: "Specializes in batting technique and youth development.",
+    });
+
+    const coachLogin = await request(app).post("/api/auth/login").send({
+      email: "nuwan.sampath@example.lk",
+      password: registered.body.data.temporaryPassword,
+    });
+    expect(coachLogin.statusCode).toBe(200);
+
+    const roster = await request(app)
+      .get(`/api/clubs/${club.body.data._id}/membership-applications/coaches`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`);
+    expect(roster.statusCode).toBe(200);
+    expect(roster.body.data).toHaveLength(1);
+  });
+
   it("provides a sport coach roster and lets club admins assign and remove coaches", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Coach Admin",

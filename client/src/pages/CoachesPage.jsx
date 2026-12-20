@@ -12,8 +12,13 @@ export default function CoachesPage() {
   const canManageCoaches = membership?.role === "Club Admin";
   const [club, setClub] = useState(null);
   const [coaches, setCoaches] = useState([]);
-  const [members, setMembers] = useState([]);
-  const [selectedMemberId, setSelectedMemberId] = useState("");
+  const [coachForm, setCoachForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    position: "",
+    bio: "",
+  });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -30,14 +35,10 @@ export default function CoachesPage() {
           api.get(`/clubs/${clubId}`),
           api.get(`/clubs/${clubId}/membership-applications/coaches`),
         ];
-        if (canManageCoaches) {
-          requests.push(api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`));
-        }
-        const [clubResult, coachResult, memberResult] = await Promise.all(requests);
+        const [clubResult, coachResult] = await Promise.all(requests);
         if (!active) return;
         setClub(clubResult.data.data);
         setCoaches(coachResult.data.data);
-        setMembers(memberResult?.data.data || []);
         setError("");
       } catch (loadError) {
         if (active) setError(loadError.response?.data?.message || "Unable to load coaches");
@@ -53,23 +54,22 @@ export default function CoachesPage() {
     event.preventDefault();
     setError("");
     setMessage("");
-    const member = members.find((item) => item._id === selectedMemberId);
-    if (!member) {
-      setError("Select an active member to assign as coach");
+    if (!coachForm.name.trim() || !coachForm.email.trim()) {
+      setError("Coach name and email are required");
       return;
     }
     try {
-      await api.patch(
-        `/clubs/${clubId}/membership-applications/members/${member._id}`,
-        { role: "Coach" }
+      const { data } = await api.post(
+        `/clubs/${clubId}/membership-applications/coaches`,
+        coachForm
       );
-      setSelectedMemberId("");
-      setMessage(`${member.userId?.name || "Member"} is now a coach.`);
-      await Promise.all([
-        loadCoaches(),
-        api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
-          .then(({ data }) => setMembers(data.data)),
-      ]);
+      setCoachForm({ name: "", email: "", phone: "", position: "", bio: "" });
+      setMessage(
+        data.data.temporaryPassword
+          ? `${data.data.coach.name} was registered. Temporary password: ${data.data.temporaryPassword}`
+          : `${data.data.coach.name} was registered and assigned to this club.`
+      );
+      await loadCoaches();
     } catch (assignError) {
       setError(assignError.response?.data?.message || "Unable to assign coach");
     }
@@ -84,13 +84,7 @@ export default function CoachesPage() {
         { role: "Member" }
       );
       setMessage(`${coach.userId?.name || "Coach"} is no longer a coach.`);
-      await Promise.all([
-        loadCoaches(),
-        canManageCoaches
-          ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
-            .then(({ data }) => setMembers(data.data))
-          : Promise.resolve(),
-      ]);
+      await loadCoaches();
     } catch (removeError) {
       setError(removeError.response?.data?.message || "Unable to remove coach");
     }
@@ -146,25 +140,32 @@ export default function CoachesPage() {
           </div>
         )}
         {canManageCoaches && (
-          <form className="coach-assignment-form" onSubmit={assignCoach}>
-            <label>
-              Assign an active member as coach
-              <select
-                required
-                value={selectedMemberId}
-                onChange={(event) => setSelectedMemberId(event.target.value)}
-              >
-                <option value="">
-                  {members.length ? "Select a member" : "No active members available"}
-                </option>
-                {members.map((member) => (
-                  <option key={member._id} value={member._id}>
-                    {member.userId?.name || member.userId?.email || "Member"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" disabled={!selectedMemberId}>Assign coach</button>
+          <form className="coach-assignment-form coach-registration-form" onSubmit={assignCoach}>
+            <div className="coach-form-heading">
+              <div>
+                <p className="eyebrow">Coach registration</p>
+                <h3>Add a coach</h3>
+              </div>
+              <span>Creates a coach login and club profile</span>
+            </div>
+            <div className="coach-form-grid">
+              <label>Full name
+                <input required maxLength={100} value={coachForm.name} onChange={(event) => setCoachForm({ ...coachForm, name: event.target.value })} />
+              </label>
+              <label>Email
+                <input required type="email" value={coachForm.email} onChange={(event) => setCoachForm({ ...coachForm, email: event.target.value })} />
+              </label>
+              <label>Phone
+                <input type="tel" value={coachForm.phone} onChange={(event) => setCoachForm({ ...coachForm, phone: event.target.value })} />
+              </label>
+              <label>Specialization / position
+                <input required maxLength={100} placeholder="e.g. Badminton head coach" value={coachForm.position} onChange={(event) => setCoachForm({ ...coachForm, position: event.target.value })} />
+              </label>
+              <label className="coach-bio-field">Short profile
+                <textarea maxLength={500} value={coachForm.bio} onChange={(event) => setCoachForm({ ...coachForm, bio: event.target.value })} />
+              </label>
+            </div>
+            <button type="submit">Register coach</button>
           </form>
         )}
       </section>

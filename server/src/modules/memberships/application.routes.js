@@ -2,6 +2,9 @@ import { Router } from "express";
 import MembershipApplication from "../../models/MembershipApplication.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import MemberProfile from "../../models/MemberProfile.js";
+import User from "../../models/User.js";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { requireAuth, requireClubRole, requireMainAdminOrClubRole } from "../../middleware/auth.js";
 import { reviewMembershipApplication } from "./application-review.js";
 
@@ -83,6 +86,72 @@ router.get("/coaches", requireClubRole("Club Admin", "Coach", "Equipment Manager
         ...coach.toObject(),
         profile: profileByUser.get(coach.userId?._id?.toString()) || null,
       })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/coaches", requireClubRole("Club Admin"), async (req, res, next) => {
+  try {
+    const { name, email, phone = "", position = "", bio = "" } = req.body;
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!name || !normalizedEmail) {
+      return res.status(400).json({ message: "Coach name and email are required" });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Enter a valid coach email" });
+    }
+
+    let user = await User.findOne({ email: normalizedEmail });
+    let temporaryPassword = "";
+    if (!user) {
+      temporaryPassword = randomBytes(9).toString("base64url").slice(0, 12);
+      user = await User.create({
+        name: String(name).trim(),
+        email: normalizedEmail,
+        passwordHash: await bcrypt.hash(temporaryPassword, 12),
+      });
+    } else if (String(name).trim()) {
+      user.name = String(name).trim();
+      await user.save();
+    }
+
+    const existingMembership = await ClubMembership.findOne({
+      clubId: req.params.clubId,
+      userId: user._id,
+    });
+    if (existingMembership?.role === "Coach" && existingMembership.status === "active") {
+      return res.status(409).json({ message: "This person is already a coach in this club" });
+    }
+    if (existingMembership && ["Club Admin", "Equipment Manager"].includes(existingMembership.role)) {
+      return res.status(409).json({ message: "Club admins and equipment managers cannot be reassigned as coaches" });
+    }
+
+    await ClubMembership.findOneAndUpdate(
+      { clubId: req.params.clubId, userId: user._id },
+      { $set: { role: "Coach", status: "active" } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    const profile = await MemberProfile.findOneAndUpdate(
+      { clubId: req.params.clubId, userId: user._id },
+      {
+        $set: {
+          phone: String(phone).trim(),
+          position: String(position).trim() || "Coach",
+          bio: String(bio).trim(),
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
+    );
+
+    res.status(existingMembership ? 200 : 201).json({
+      data: {
+        membership: { role: "Coach", status: "active" },
+        coach: { _id: user._id, name: user.name, email: user.email },
+        profile,
+        temporaryPassword: temporaryPassword || undefined,
+      },
     });
   } catch (error) {
     next(error);
