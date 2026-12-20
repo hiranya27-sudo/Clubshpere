@@ -15,6 +15,21 @@ export const requireAuth = (req, res, next) => {
   }
 };
 
+export const isMainAdmin = (user) =>
+  (process.env.MAIN_ADMIN_USER_ID &&
+    String(user?.id) === process.env.MAIN_ADMIN_USER_ID) ||
+  user?.isMainAdmin === true ||
+  (typeof user?.role === "string" &&
+    ["admin", "main admin"].includes(user.role.toLowerCase()));
+
+export const requireMainAdmin = (req, res, next) => {
+  if (!isMainAdmin(req.user)) {
+    return res.status(403).json({ message: "Main admin access required" });
+  }
+
+  return next();
+};
+
 export const requireActiveMembership = async (req, res, next) => {
   try {
     const clubId = req.params.clubId || req.body.clubId;

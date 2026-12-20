@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "node --test tests/socket.test.js && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/auth.test.js tests/member2.test.js tests/member3.test.js tests/event.test.js",
+    "test": "node --test tests/socket.test.js tests/clubs.test.js && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/auth.test.js tests/member2.test.js tests/member3.test.js tests/event.test.js",
     "lint": "eslint src tests"
   },
   "dependencies": {

@@ -5,6 +5,7 @@ import morgan from "morgan";
 import mongoose from "mongoose";
 import authRoutes from "./modules/auth/auth.routes.js";
 import clubRoutes from "./modules/clubs/club.routes.js";
+import clubAdminRoutes from "./modules/clubs/routes.js";
 import profileRoutes from "./modules/memberships/profile.routes.js";
 import applicationRoutes from "./modules/memberships/application.routes.js";
 import announcementRoutes from "./modules/memberships/announcement.routes.js";
@@ -14,7 +15,7 @@ import attendanceRoutes from "./modules/attendance/attendance.routes.js";
 import trainingRoutes from "./modules/training/training.routes.js";
 import equipmentRoutes from "./modules/equipment/equipment.routes.js";
 
-const createApp = () => {
+export const createApp = () => {
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet());
@@ -31,6 +32,7 @@ const createApp = () => {
 
   app.use("/api/auth", authRoutes);
   app.use("/api/clubs", clubRoutes);
+  app.use("/api/clubs", clubAdminRoutes);
   app.use("/api/clubs/:clubId/profiles", profileRoutes);
   app.use("/api/clubs/:clubId/membership-applications", applicationRoutes);
   app.use("/api/clubs/:clubId/announcements", announcementRoutes);
@@ -62,5 +64,4 @@ const createApp = () => {
   return app;
 };
 
-export { createApp };
 export default createApp();
