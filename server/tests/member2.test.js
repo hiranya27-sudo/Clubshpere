@@ -269,6 +269,81 @@ describe("Member 2 membership and communication API", () => {
     expect(membership).not.toBeNull();
     expect(membership.status).toBe("active");
   });
+
+  it("allows the main admin to approve an application once and immediately activate membership", async () => {
+    const mainAdmin = await request(app).post("/api/auth/register").send({
+      name: "Main Admin",
+      email: "main-admin@example.com",
+      password: "password123",
+    });
+    const clubAdmin = await request(app).post("/api/auth/register").send({
+      name: "Club Admin",
+      email: "club-admin@example.com",
+      password: "password123",
+    });
+    const applicant = await request(app).post("/api/auth/register").send({
+      name: "Applicant",
+      email: "main-admin-approved@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${clubAdmin.body.data.token}`)
+      .send({ name: "Main Admin Approval Club", sport: "Basketball" });
+    const clubId = club.body.data._id;
+    const submitted = await request(app)
+      .post(`/api/clubs/${clubId}/membership-applications`)
+      .set("Authorization", `Bearer ${applicant.body.data.token}`)
+      .send({ message: "Please approve my membership" });
+
+    expect(await ClubMembership.findOne({
+      clubId,
+      userId: mainAdmin.body.data.user.id,
+    })).toBeNull();
+
+    const originalMainAdminId = process.env.MAIN_ADMIN_USER_ID;
+    process.env.MAIN_ADMIN_USER_ID = mainAdmin.body.data.user.id;
+    try {
+      const login = await request(app).post("/api/auth/login").send({
+        email: "main-admin@example.com",
+        password: "password123",
+      });
+      expect(login.body.data.user.isMainAdmin).toBe(true);
+
+      const queue = await request(app)
+        .get("/api/admin/membership-applications")
+        .set("Authorization", `Bearer ${login.body.data.token}`);
+      expect(queue.statusCode).toBe(200);
+      expect(queue.body.data.some((application) => application._id === submitted.body.data._id)).toBe(true);
+
+      const approved = await request(app)
+        .patch(`/api/admin/membership-applications/${submitted.body.data._id}`)
+        .set("Authorization", `Bearer ${login.body.data.token}`)
+        .send({ status: "approved" });
+      expect(approved.statusCode).toBe(200);
+      expect(approved.body.data.status).toBe("approved");
+
+      const membership = await ClubMembership.findOne({
+        clubId,
+        userId: applicant.body.data.user.id,
+      });
+      expect(membership).not.toBeNull();
+      expect(membership.status).toBe("active");
+
+      const secondApproval = await request(app)
+        .patch(`/api/admin/membership-applications/${submitted.body.data._id}`)
+        .set("Authorization", `Bearer ${login.body.data.token}`)
+        .send({ status: "approved" });
+      expect(secondApproval.statusCode).toBe(409);
+    } finally {
+      if (originalMainAdminId === undefined) {
+        delete process.env.MAIN_ADMIN_USER_ID;
+      } else {
+        process.env.MAIN_ADMIN_USER_ID = originalMainAdminId;
+      }
+    }
+  });
+
   it("searches and paginates profiles and suspends or changes a member", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Member Admin",

@@ -2,9 +2,11 @@ import { Router } from "express";
 import MembershipApplication from "../../models/MembershipApplication.js";
 import ClubMembership from "../../models/ClubMembership.js";
 import MemberProfile from "../../models/MemberProfile.js";
-import Notification from "../../models/Notification.js";
-import { requireAuth, requireClubRole } from "../../middleware/auth.js";
-import { emitClubEvent } from "../../sockets/index.js";
+import User from "../../models/User.js";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
+import { requireAuth, requireClubRole, requireMainAdminOrClubRole } from "../../middleware/auth.js";
+import { reviewMembershipApplication } from "./application-review.js";
 
 const router = Router({ mergeParams: true });
 
@@ -90,6 +92,72 @@ router.get("/coaches", requireClubRole("Club Admin", "Coach", "Equipment Manager
   }
 });
 
+router.post("/coaches", requireClubRole("Club Admin"), async (req, res, next) => {
+  try {
+    const { name, email, phone = "", position = "", bio = "" } = req.body;
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!name || !normalizedEmail) {
+      return res.status(400).json({ message: "Coach name and email are required" });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Enter a valid coach email" });
+    }
+
+    let user = await User.findOne({ email: normalizedEmail });
+    let temporaryPassword = "";
+    if (!user) {
+      temporaryPassword = randomBytes(9).toString("base64url").slice(0, 12);
+      user = await User.create({
+        name: String(name).trim(),
+        email: normalizedEmail,
+        passwordHash: await bcrypt.hash(temporaryPassword, 12),
+      });
+    } else if (String(name).trim()) {
+      user.name = String(name).trim();
+      await user.save();
+    }
+
+    const existingMembership = await ClubMembership.findOne({
+      clubId: req.params.clubId,
+      userId: user._id,
+    });
+    if (existingMembership?.role === "Coach" && existingMembership.status === "active") {
+      return res.status(409).json({ message: "This person is already a coach in this club" });
+    }
+    if (existingMembership && ["Club Admin", "Equipment Manager"].includes(existingMembership.role)) {
+      return res.status(409).json({ message: "Club admins and equipment managers cannot be reassigned as coaches" });
+    }
+
+    await ClubMembership.findOneAndUpdate(
+      { clubId: req.params.clubId, userId: user._id },
+      { $set: { role: "Coach", status: "active" } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    const profile = await MemberProfile.findOneAndUpdate(
+      { clubId: req.params.clubId, userId: user._id },
+      {
+        $set: {
+          phone: String(phone).trim(),
+          position: String(position).trim() || "Coach",
+          bio: String(bio).trim(),
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
+    );
+
+    res.status(existingMembership ? 200 : 201).json({
+      data: {
+        membership: { role: "Coach", status: "active" },
+        coach: { _id: user._id, name: user.name, email: user.email },
+        profile,
+        temporaryPassword: temporaryPassword || undefined,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.patch("/members/:memberId", requireClubRole("Club Admin"), async (req, res, next) => {
   try {
     const allowedRoles = ["Club Admin", "Coach", "Equipment Manager", "Member"];
@@ -135,9 +203,16 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-router.get("/", requireClubRole("Club Admin"), async (req, res, next) => {
+router.get("/", requireMainAdminOrClubRole("Club Admin"), async (req, res, next) => {
   try {
-    const applications = await MembershipApplication.find({ clubId: req.params.clubId })
+    const filter = { clubId: req.params.clubId };
+    if (req.query.status) {
+      if (!["pending", "approved", "rejected"].includes(req.query.status)) {
+        return res.status(400).json({ message: "Invalid application status" });
+      }
+      filter.status = req.query.status;
+    }
+    const applications = await MembershipApplication.find(filter)
       .populate("userId", "name email")
       .sort({ createdAt: -1 });
     res.json({ data: applications });
@@ -146,49 +221,29 @@ router.get("/", requireClubRole("Club Admin"), async (req, res, next) => {
   }
 });
 
-router.patch("/:applicationId", requireClubRole("Club Admin"), async (req, res, next) => {
+router.patch("/:applicationId", requireMainAdminOrClubRole("Club Admin"), async (req, res, next) => {
   try {
-    const { status } = req.body;
+    const status = req.body?.status;
     if (!["approved", "rejected"].includes(status)) {
       return res.status(400).json({ message: "Status must be approved or rejected" });
     }
 
-    const application = await MembershipApplication.findOne({
-      _id: req.params.applicationId,
+    const result = await reviewMembershipApplication({
+      applicationId: req.params.applicationId,
       clubId: req.params.clubId,
-    });
-    if (!application) return res.status(404).json({ message: "Membership application not found" });
-
-    application.status = status;
-    application.reviewedBy = req.user.id;
-    application.reviewedAt = new Date();
-    await application.save();
-
-    if (status === "approved") {
-      await ClubMembership.findOneAndUpdate(
-        { clubId: req.params.clubId, userId: application.userId },
-        { $set: { role: "Member", status: "active" } },
-        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
-      );
-    }
-
-    const notification = await Notification.create({
-      clubId: req.params.clubId,
-      userId: application.userId,
-      title: `Membership application ${status}`,
-      message: `Your membership application was ${status}.`,
-      type: "membership",
+      reviewerId: req.user.id,
+      status,
+      io: req.app.get("io"),
     });
 
-    const io = req.app.get("io");
-    if (io) {
-      emitClubEvent(io, req.params.clubId, "notification:new", {
-        notification,
-        userId: notification.userId,
-      });
+    if (result.error === "not-found") {
+      return res.status(404).json({ message: "Membership application not found" });
+    }
+    if (result.error === "already-reviewed") {
+      return res.status(409).json({ message: "Membership application has already been reviewed" });
     }
 
-    res.json({ data: application });
+    return res.json({ data: result.application });
   } catch (error) {
     next(error);
   }
