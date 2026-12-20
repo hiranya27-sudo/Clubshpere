@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
+import "./ClubsPage.css";
 
 export default function ClubsPage() {
   const { user, logout } = useAuth();
@@ -94,7 +95,7 @@ export default function ClubsPage() {
   });
 
   return (
-    <main className="page">
+    <main className="clubs-page class">
       <header>
         <div><strong>ClubSphere</strong><span>{user?.name}</span></div>
         <button className="secondary" onClick={logout}>Logout</button>
