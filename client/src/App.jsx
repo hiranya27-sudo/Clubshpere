@@ -9,6 +9,7 @@ import EventDetailPage from "./pages/EventDetailPage";
 import MemberDashboardPage from "./pages/MemberDashboardPage";
 import TrainingDashboardPage from "./pages/TrainingDashboardPage";
 import MembershipApplicationsPage from "./pages/MembershipApplicationsPage";
+import CoachesPage from "./pages/CoachesPage";
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -25,6 +26,7 @@ function ProtectedRoutes() {
       <Route path="/clubs/:clubId" element={<MemberDashboardPage />} />
       <Route path="/clubs/:clubId/membership-applications" element={<MembershipApplicationsPage />} />
       <Route path="/clubs/:clubId/profile" element={<ProfilePage />} />
+      <Route path="/clubs/:clubId/coaches" element={<CoachesPage />} />
       <Route path="/clubs/:clubId/announcements" element={<AnnouncementsPage />} />
       <Route path="/clubs/:clubId/events" element={<EventsPage />} />
       <Route path="/clubs/:clubId/events/:eventId" element={<EventDetailPage />} />

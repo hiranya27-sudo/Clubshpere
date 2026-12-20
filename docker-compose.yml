@@ -20,6 +20,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo:27017/clubsphere
       JWT_SECRET: ${JWT_SECRET:-development-only-change-me}
+      MAIN_ADMIN_USER_ID: "6b26c90aabfdecea2a209f2a"
       CLIENT_ORIGIN: http://localhost:5175
     depends_on:
       mongo:

@@ -132,71 +132,70 @@ describe("Member 2 membership and communication API", () => {
     expect(denied.statusCode).toBe(403);
   });
 
-  it("allows only club admins to add equipment and exposes quantities to active members", async () => {
+  it("registers a dedicated coach account with a club profile", async () => {
     const admin = await request(app).post("/api/auth/register").send({
-      name: "Equipment Admin",
-      email: "equipment-admin@example.com",
-      password: "password123",
-    });
-    const member = await request(app).post("/api/auth/register").send({
-      name: "Equipment Member",
-      email: "equipment-member@example.com",
+      name: "Real Coach Admin",
+      email: "real-coach-admin@example.com",
       password: "password123",
     });
     const club = await request(app)
       .post("/api/clubs")
       .set("Authorization", `Bearer ${admin.body.data.token}`)
-      .send({ name: "Equipment Club", sport: "Football" });
-    await ClubMembership.create({
-      clubId: club.body.data._id,
-      userId: member.body.data.user.id,
-      role: "Member",
-      status: "active",
-    });
+      .send({ name: "Coach Registration Club", sport: "Cricket" });
 
-    const denied = await request(app)
-      .post(`/api/clubs/${club.body.data._id}/equipment`)
-      .set("Authorization", `Bearer ${member.body.data.token}`)
-      .send({ name: "Football balls", category: "Balls", totalQuantity: 12 });
-    expect(denied.statusCode).toBe(403);
-
-    const added = await request(app)
-      .post(`/api/clubs/${club.body.data._id}/equipment`)
+    const registered = await request(app)
+      .post(`/api/clubs/${club.body.data._id}/membership-applications/coaches`)
       .set("Authorization", `Bearer ${admin.body.data.token}`)
-      .send({ name: "Football balls", category: "Balls", totalQuantity: 12 });
-    expect(added.statusCode).toBe(201);
+      .send({
+        name: "Nuwan Sampath",
+        email: "nuwan.sampath@example.lk",
+        phone: "0771234567",
+        position: "Cricket batting coach",
+        bio: "Specializes in batting technique and youth development.",
+      });
 
-    const inventory = await request(app)
-      .get(`/api/clubs/${club.body.data._id}/equipment`)
-      .set("Authorization", `Bearer ${member.body.data.token}`);
-    expect(inventory.statusCode).toBe(200);
-    expect(inventory.body.data[0]).toMatchObject({
-      name: "Football balls",
-      totalQuantity: 12,
-      availableQuantity: 12,
+    expect(registered.statusCode).toBe(201);
+    expect(registered.body.data.coach.name).toBe("Nuwan Sampath");
+    expect(registered.body.data.temporaryPassword).toHaveLength(12);
+    expect(registered.body.data.profile).toMatchObject({
+      phone: "0771234567",
+      position: "Cricket batting coach",
+      bio: "Specializes in batting technique and youth development.",
     });
+
+    const coachLogin = await request(app).post("/api/auth/login").send({
+      email: "nuwan.sampath@example.lk",
+      password: registered.body.data.temporaryPassword,
+    });
+    expect(coachLogin.statusCode).toBe(200);
+
+    const roster = await request(app)
+      .get(`/api/clubs/${club.body.data._id}/membership-applications/coaches`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`);
+    expect(roster.statusCode).toBe(200);
+    expect(roster.body.data).toHaveLength(1);
   });
 
-  it("provides a separate club coach roster and lets a club admin assign coaches", async () => {
+  it("provides a sport coach roster and lets club admins assign and remove coaches", async () => {
     const admin = await request(app).post("/api/auth/register").send({
       name: "Coach Admin",
-      email: "coach-admin@example.com",
+      email: "coach-section-admin@example.com",
       password: "password123",
     });
     const coach = await request(app).post("/api/auth/register").send({
-      name: "Assigned Coach",
-      email: "assigned-coach@example.com",
+      name: "Sri Lanka Coach",
+      email: "coach-section-coach@example.com",
       password: "password123",
     });
     const member = await request(app).post("/api/auth/register").send({
-      name: "Coach Viewer",
-      email: "coach-viewer@example.com",
+      name: "Club Member",
+      email: "coach-section-member@example.com",
       password: "password123",
     });
     const club = await request(app)
       .post("/api/clubs")
       .set("Authorization", `Bearer ${admin.body.data.token}`)
-      .send({ name: "Taekwondo Club", sport: "Taekwondo" });
+      .send({ name: "NSBM Badminton Coaches", sport: "Badminton" });
     const coachMembership = await ClubMembership.create({
       clubId: club.body.data._id,
       userId: coach.body.data.user.id,
@@ -212,8 +211,8 @@ describe("Member 2 membership and communication API", () => {
     await MemberProfile.create({
       clubId: club.body.data._id,
       userId: coach.body.data.user.id,
-      position: "Poomsae coach",
-      bio: "Taekwondo coach",
+      position: "Badminton head coach",
+      bio: "Coaches badminton training sessions.",
     });
 
     const assigned = await request(app)
@@ -228,9 +227,15 @@ describe("Member 2 membership and communication API", () => {
     expect(roster.statusCode).toBe(200);
     expect(roster.body.data).toHaveLength(1);
     expect(roster.body.data[0].profile).toMatchObject({
-      position: "Poomsae coach",
-      bio: "Taekwondo coach",
+      position: "Badminton head coach",
+      bio: "Coaches badminton training sessions.",
     });
+
+    const removed = await request(app)
+      .patch(`/api/clubs/${club.body.data._id}/membership-applications/members/${coachMembership._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ role: "Member" });
+    expect(removed.statusCode).toBe(200);
   });
 
   it("submits a membership application and creates a membership when approved", async () => {

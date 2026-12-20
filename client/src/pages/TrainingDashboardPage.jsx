@@ -10,17 +10,15 @@ export default function TrainingDashboardPage() {
   const membership = memberships.find((item) => item.clubId?._id === clubId);
   const canViewAttendance = ["Club Admin", "Coach"].includes(membership?.role);
   const canManageEquipment = membership?.role === "Club Admin";
-  const canManageCoaches = membership?.role === "Club Admin";
   const [sessions, setSessions] = useState([]);
   const [attendance, setAttendance] = useState({ sessions: 0, attendees: 0, absent: 0 });
   const [equipment, setEquipment] = useState(null);
   const [equipmentItems, setEquipmentItems] = useState([]);
   const [equipmentForm, setEquipmentForm] = useState({ name: "", category: "", totalQuantity: "" });
   const [equipmentMessage, setEquipmentMessage] = useState("");
-  const [coaches, setCoaches] = useState([]);
-  const [eligibleCoaches, setEligibleCoaches] = useState([]);
-  const [selectedCoachId, setSelectedCoachId] = useState("");
-  const [coachMessage, setCoachMessage] = useState("");
+  const [equipmentSearch, setEquipmentSearch] = useState("");
+  const [equipmentCategory, setEquipmentCategory] = useState("");
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [recentCheckIns, setRecentCheckIns] = useState([]);
   const [error, setError] = useState("");
 
@@ -28,11 +26,10 @@ export default function TrainingDashboardPage() {
     let active = true;
     const fetchDashboard = async () => {
       try {
-        const [sessionResponse, equipmentResponse, itemsResponse, coachesResponse, attendanceResponse, membersResponse] = await Promise.all([
+        const [sessionResponse, equipmentResponse, itemsResponse, attendanceResponse] = await Promise.all([
           api.get(`/clubs/${clubId}/training-sessions`),
           api.get(`/clubs/${clubId}/equipment/stats`),
           api.get(`/clubs/${clubId}/equipment`),
-          api.get(`/clubs/${clubId}/membership-applications/coaches`),
           canViewAttendance
             ? api.get(`/clubs/${clubId}/attendance/summary`)
             : Promise.resolve({ data: { data: [], totals: { sessions: 0, attendees: 0, absent: 0 } } }),
@@ -44,8 +41,6 @@ export default function TrainingDashboardPage() {
         setSessions(canViewAttendance ? attendanceResponse.data.data : sessionResponse.data.data);
         setEquipment(equipmentResponse.data.data);
         setEquipmentItems(itemsResponse.data.data);
-        setCoaches(coachesResponse.data.data);
-        setEligibleCoaches(membersResponse.data.data);
         setAttendance(attendanceResponse.data.totals);
         setError("");
       } catch (loadError) {
@@ -132,53 +127,24 @@ export default function TrainingDashboardPage() {
       setEquipment(statsResponse.data.data);
       setEquipmentItems(itemsResponse.data.data);
       setEquipmentForm({ name: "", category: "", totalQuantity: "" });
-      setEquipmentMessage("Equipment added");
+      setEquipmentMessage("Equipment added successfully.");
     } catch (addError) {
       setError(addError.response?.data?.message || "Unable to add equipment");
     }
   };
 
-  const refreshCoaches = async () => {
-    const [coachesResponse, membersResponse] = await Promise.all([
-      api.get(`/clubs/${clubId}/membership-applications/coaches`),
-      canManageCoaches
-        ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
-        : Promise.resolve({ data: { data: [] } }),
-    ]);
-    setCoaches(coachesResponse.data.data);
-    setEligibleCoaches(membersResponse.data.data);
-  };
+  const equipmentCategories = [...new Set(equipmentItems.map((item) => item.category || "General"))]
+    .sort((left, right) => left.localeCompare(right));
+  const filteredEquipmentItems = equipmentItems.filter((item) => {
+    const category = item.category || "General";
+    const search = equipmentSearch.trim().toLowerCase();
+    return (
+      (!search || `${item.name} ${category}`.toLowerCase().includes(search)) &&
+      (!equipmentCategory || category === equipmentCategory) &&
+      (!lowStockOnly || item.availableQuantity <= 2)
+    );
+  });
 
-  const assignCoach = async (event) => {
-    event.preventDefault();
-    setError("");
-    setCoachMessage("");
-    const member = eligibleCoaches.find((item) => item._id === selectedCoachId);
-    if (!member) {
-      setError("Select an active member to assign as coach");
-      return;
-    }
-    try {
-      await api.patch(`/clubs/${clubId}/membership-applications/members/${member._id}`, { role: "Coach" });
-      setSelectedCoachId("");
-      setCoachMessage(`${member.userId?.name || "Member"} is now a coach.`);
-      await refreshCoaches();
-    } catch (assignError) {
-      setError(assignError.response?.data?.message || "Unable to assign coach");
-    }
-  };
-
-  const removeCoach = async (coach) => {
-    setError("");
-    setCoachMessage("");
-    try {
-      await api.patch(`/clubs/${clubId}/membership-applications/members/${coach._id}`, { role: "Member" });
-      setCoachMessage(`${coach.userId?.name || "Coach"} is no longer a coach.`);
-      await refreshCoaches();
-    } catch (removeError) {
-      setError(removeError.response?.data?.message || "Unable to remove coach role");
-    }
-  };
   return (
     <main className="page">
       <header>
@@ -200,6 +166,109 @@ export default function TrainingDashboardPage() {
           <div className="card stat-card"><h2>Low stock</h2><strong>{equipment.lowStockItems.length}</strong><p>{equipment.lowStockItems.map((item) => item.name).join(", ") || "No low-stock items"}</p></div>
         </section>
       )}
+      <section className={`equipment-layout${canManageEquipment ? " equipment-layout--managed" : ""}`}>
+        <div className="card equipment-inventory">
+          <div className="equipment-header">
+            <div>
+              <p className="eyebrow">Club inventory</p>
+              <h2>Training equipment</h2>
+              <p>Available quantities are visible to every active club member.</p>
+            </div>
+            <span className="badge">{equipment?.itemCount ?? equipmentItems.length} items</span>
+          </div>
+          {equipmentItems.length === 0 ? (
+            <div className="inventory-empty">
+              <strong>No equipment has been added</strong>
+              <p>{canManageEquipment ? "Use the add-equipment panel to register the club's first item." : "Equipment will appear here once a club admin adds it."}</p>
+            </div>
+          ) : (
+            <>
+              <div className="inventory-toolbar">
+                <label className="inventory-search">
+                  Search
+                  <input
+                    type="search"
+                    placeholder="Search item or category"
+                    value={equipmentSearch}
+                    onChange={(event) => setEquipmentSearch(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Category
+                  <select value={equipmentCategory} onChange={(event) => setEquipmentCategory(event.target.value)}>
+                    <option value="">All categories</option>
+                    {equipmentCategories.map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="inventory-low-stock">
+                  <input
+                    type="checkbox"
+                    checked={lowStockOnly}
+                    onChange={(event) => setLowStockOnly(event.target.checked)}
+                  />
+                  Low stock only
+                </label>
+              </div>
+              {filteredEquipmentItems.length === 0 ? (
+                <div className="inventory-empty">
+                  <strong>No matching equipment</strong>
+                  <p>Change the search or category filter.</p>
+                </div>
+              ) : (
+                <div className="inventory-list">
+                  {filteredEquipmentItems.map((item) => {
+                    const available = Number(item.availableQuantity) || 0;
+                    const total = Number(item.totalQuantity) || 0;
+                    const percent = total > 0 ? Math.min((available / total) * 100, 100) : 0;
+                    const condition = item.condition || "good";
+                    return (
+                      <article className="inventory-item" key={item._id}>
+                        <div className="inventory-item-name">
+                          <strong>{item.name}</strong>
+                          {available <= 2 && <span className="inventory-low-badge">Low stock</span>}
+                        </div>
+                        <span className="inventory-category">{item.category || "General"}</span>
+                        <div className="inventory-stock">
+                          <div><strong>{available} / {total}</strong><span> available</span></div>
+                          <div className="stock-meter" role="progressbar" aria-label={`${item.name} available stock`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={available}>
+                            <span style={{ width: `${percent}%` }} />
+                          </div>
+                          <small>{total - available} allocated</small>
+                        </div>
+                        <span className={`equipment-condition equipment-condition--${condition}`}>
+                          {condition.charAt(0).toUpperCase() + condition.slice(1)}
+                        </span>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        {canManageEquipment && (
+          <div className="card equipment-add-card">
+            <p className="eyebrow">Admin controls</p>
+            <h2>Add equipment</h2>
+            <p>Register training equipment with its starting quantity.</p>
+            <form onSubmit={addEquipment}>
+              <label>Item name
+                <input required maxLength={120} placeholder="e.g. Cricket training balls" value={equipmentForm.name} onChange={(event) => setEquipmentForm({ ...equipmentForm, name: event.target.value })} />
+              </label>
+              <label>Category
+                <input maxLength={100} placeholder="e.g. Balls" value={equipmentForm.category} onChange={(event) => setEquipmentForm({ ...equipmentForm, category: event.target.value })} />
+              </label>
+              <label>Total quantity
+                <input required type="number" min="0" step="1" value={equipmentForm.totalQuantity} onChange={(event) => setEquipmentForm({ ...equipmentForm, totalQuantity: event.target.value })} />
+              </label>
+              {equipmentMessage && <p className="success-message">{equipmentMessage}</p>}
+              <button type="submit">Add to inventory</button>
+            </form>
+          </div>
+        )}
+      </section>
       <section className="grid">
         <div className="card dashboard-card">
           <h2>Training equipment inventory</h2>

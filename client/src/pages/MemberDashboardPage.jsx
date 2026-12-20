@@ -23,7 +23,7 @@ export default function MemberDashboardPage() {
       setAnnouncements(announcementResult.data.data);
       setError("");
     } catch (loadError) {
-      setError(loadError.message);
+      setError(loadError.response?.data?.message || "Unable to load dashboard");
     }
   };
 
@@ -37,9 +37,9 @@ export default function MemberDashboardPage() {
           api.get(`/clubs/${clubId}/announcements`),
         ]);
         if (!active) return;
-        setStats(statsResult.data);
-        setNotifications(notificationResult.data);
-        setAnnouncements(announcementResult.data);
+        setStats(statsResult.data.data);
+        setNotifications(notificationResult.data.data);
+        setAnnouncements(announcementResult.data.data);
         setError("");
       } catch (loadError) {
         if (active) setError(loadError.response?.data?.message || "Unable to load dashboard");
@@ -71,7 +71,7 @@ export default function MemberDashboardPage() {
       setForm({ title: "", content: "" });
       await load();
     } catch (publishError) {
-      setError(publishError.message);
+      setError(publishError.response?.data?.message || "Unable to publish announcement");
     }
   };
 

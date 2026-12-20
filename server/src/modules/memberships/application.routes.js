@@ -78,13 +78,13 @@ router.get("/coaches", requireClubRole("Club Admin", "Coach", "Equipment Manager
       clubId: req.params.clubId,
       userId: { $in: coaches.map((coach) => coach.userId?._id).filter(Boolean) },
     }).select("userId position jerseyNumber bio phone");
-    const profileByUserId = new Map(
+    const profileByUser = new Map(
       profiles.map((profile) => [profile.userId.toString(), profile])
     );
     res.json({
       data: coaches.map((coach) => ({
         ...coach.toObject(),
-        profile: profileByUserId.get(coach.userId?._id?.toString()) || null,
+        profile: profileByUser.get(coach.userId?._id?.toString()) || null,
       })),
     });
   } catch (error) {
