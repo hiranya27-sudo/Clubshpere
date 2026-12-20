@@ -2,12 +2,20 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../../models/User.js";
 import ClubMembership from "../../models/ClubMembership.js";
+import { isMainAdmin } from "../../middleware/auth.js";
 
 const signToken = (user) => jwt.sign(
   { id: user._id.toString(), email: user.email },
   process.env.JWT_SECRET || "development-secret",
   { expiresIn: "7d" },
 );
+
+const presentUser = (user) => ({
+  id: user._id.toString(),
+  name: user.name,
+  email: user.email,
+  isMainAdmin: isMainAdmin({ id: user._id.toString() }),
+});
 
 export const register = async (req, res, next) => {
   try {
@@ -24,7 +32,7 @@ export const register = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({ name, email, passwordHash });
     res.status(201).json({
-      data: { token: signToken(user), user: { id: user._id, name, email } },
+      data: { token: signToken(user), user: presentUser(user) },
     });
   } catch (error) {
     next(error);
@@ -42,7 +50,7 @@ export const login = async (req, res, next) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
     res.json({
-      data: { token: signToken(user), user: { id: user._id, name: user.name, email: user.email } },
+      data: { token: signToken(user), user: presentUser(user) },
     });
   } catch (error) {
     next(error);
@@ -56,7 +64,12 @@ export const me = async (req, res, next) => {
       ClubMembership.find({ userId: req.user.id, status: "active" }).populate("clubId", "name"),
     ]);
     if (!user) return res.status(404).json({ message: "User not found" });
-    res.json({ data: { user, memberships } });
+    res.json({
+      data: {
+        user: { ...user.toObject(), isMainAdmin: isMainAdmin(req.user) },
+        memberships,
+      },
+    });
   } catch (error) {
     next(error);
   }
