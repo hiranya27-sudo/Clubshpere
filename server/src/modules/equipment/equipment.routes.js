@@ -52,7 +52,7 @@ router.get("/", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Mem
   }
 });
 
-router.post("/", requireClubRole("Club Admin", "Equipment Manager"), async (req, res, next) => {
+router.post("/", requireClubRole("Club Admin"), async (req, res, next) => {
   try {
     const { name, category = "General", totalQuantity } = req.body;
     const quantity = Number(totalQuantity);

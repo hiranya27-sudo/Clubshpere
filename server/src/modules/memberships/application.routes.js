@@ -1,6 +1,7 @@
 import { Router } from "express";
 import MembershipApplication from "../../models/MembershipApplication.js";
 import ClubMembership from "../../models/ClubMembership.js";
+import MemberProfile from "../../models/MemberProfile.js";
 import { requireAuth, requireClubRole, requireMainAdminOrClubRole } from "../../middleware/auth.js";
 import { reviewMembershipApplication } from "./application-review.js";
 
@@ -56,6 +57,33 @@ router.get("/members", requireClubRole("Club Admin"), async (req, res, next) => 
       );
     }
     res.json({ data: members });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/coaches", requireClubRole("Club Admin", "Coach", "Equipment Manager", "Member"), async (req, res, next) => {
+  try {
+    const coaches = await ClubMembership.find({
+      clubId: req.params.clubId,
+      role: "Coach",
+      status: "active",
+    })
+      .populate("userId", "name email")
+      .sort({ joinedAt: 1 });
+    const profiles = await MemberProfile.find({
+      clubId: req.params.clubId,
+      userId: { $in: coaches.map((coach) => coach.userId?._id).filter(Boolean) },
+    }).select("userId position jerseyNumber bio phone");
+    const profileByUser = new Map(
+      profiles.map((profile) => [profile.userId.toString(), profile])
+    );
+    res.json({
+      data: coaches.map((coach) => ({
+        ...coach.toObject(),
+        profile: profileByUser.get(coach.userId?._id?.toString()) || null,
+      })),
+    });
   } catch (error) {
     next(error);
   }

@@ -3,7 +3,7 @@ services:
     image: mongo:7
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "27019:27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -16,11 +16,12 @@ services:
     build: ./server
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "5002:5000"
     environment:
       MONGO_URI: mongodb://mongo:27017/clubsphere
       JWT_SECRET: ${JWT_SECRET:-development-only-change-me}
-      CLIENT_ORIGIN: http://localhost:5173
+      MAIN_ADMIN_USER_ID: "6b26c90aabfdecea2a209f2a"
+      CLIENT_ORIGIN: http://localhost:5175
     depends_on:
       mongo:
         condition: service_healthy
@@ -34,10 +35,10 @@ services:
     build: ./client
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "5175:5173"
     environment:
-      - VITE_API_URL=http://localhost:5000/api
-      - VITE_SOCKET_URL=http://localhost:5000
+      - VITE_API_URL=http://localhost:5002/api
+      - VITE_SOCKET_URL=http://localhost:5002
     depends_on:
       backend:
         condition: service_healthy

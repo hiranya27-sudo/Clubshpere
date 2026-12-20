@@ -90,6 +90,68 @@ describe("Member 2 membership and communication API", () => {
     expect(denied.statusCode).toBe(403);
   });
 
+  it("provides a sport coach roster and lets club admins assign and remove coaches", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Coach Admin",
+      email: "coach-section-admin@example.com",
+      password: "password123",
+    });
+    const coach = await request(app).post("/api/auth/register").send({
+      name: "Sri Lanka Coach",
+      email: "coach-section-coach@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Club Member",
+      email: "coach-section-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "NSBM Badminton Coaches", sport: "Badminton" });
+    const coachMembership = await ClubMembership.create({
+      clubId: club.body.data._id,
+      userId: coach.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    await ClubMembership.create({
+      clubId: club.body.data._id,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    await MemberProfile.create({
+      clubId: club.body.data._id,
+      userId: coach.body.data.user.id,
+      position: "Badminton head coach",
+      bio: "Coaches badminton training sessions.",
+    });
+
+    const assigned = await request(app)
+      .patch(`/api/clubs/${club.body.data._id}/membership-applications/members/${coachMembership._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ role: "Coach" });
+    expect(assigned.statusCode).toBe(200);
+
+    const roster = await request(app)
+      .get(`/api/clubs/${club.body.data._id}/membership-applications/coaches`)
+      .set("Authorization", `Bearer ${member.body.data.token}`);
+    expect(roster.statusCode).toBe(200);
+    expect(roster.body.data).toHaveLength(1);
+    expect(roster.body.data[0].profile).toMatchObject({
+      position: "Badminton head coach",
+      bio: "Coaches badminton training sessions.",
+    });
+
+    const removed = await request(app)
+      .patch(`/api/clubs/${club.body.data._id}/membership-applications/members/${coachMembership._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ role: "Member" });
+    expect(removed.statusCode).toBe(200);
+  });
+
   it("submits a membership application and creates a membership when approved", async () => {
     const adminResult = await request(app).post("/api/auth/register").send({
       name: "Admin",
