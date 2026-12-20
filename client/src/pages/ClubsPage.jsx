@@ -35,7 +35,14 @@ export default function ClubsPage() {
       </header>
       <section className="grid">
         <div className="card">
-          <h2>Your clubs</h2>
+          <div className="page-header">
+            <h2>Your clubs</h2>
+            {user?.isMainAdmin && (
+              <Link className="link-button" to="/admin/membership-applications">
+                Review all membership applications
+              </Link>
+            )}
+          </div>
           {clubs.length === 0 ? <p>No clubs yet.</p> : (
             <ul>{clubs.map((club) => (
               <li key={club._id}>
@@ -46,6 +53,11 @@ export default function ClubsPage() {
                   <Link className="link-button" to={`/clubs/${club._id}`}>Dashboard</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/events`}>Events</Link>
                   <Link className="link-button" to={`/clubs/${club._id}/training`}>Training & equipment</Link>
+                  {club.membershipRole === "Club Admin" && (
+                    <Link className="link-button" to={`/clubs/${club._id}/membership-applications`}>
+                      Membership applications
+                    </Link>
+                  )}
                 </div>
               </li>
             ))}</ul>

@@ -39,3 +39,9 @@ The global main admin is identified by `MAIN_ADMIN_USER_ID` and remains separate
 - `DELETE /api/clubs/:clubId/admins/:userId` returns that club membership to the `Member` role.
 
 Only the main admin can manage club admins. Each operation is scoped to the provided club ID.
+
+## Membership application approval
+
+Applicants submit to `POST /api/clubs/:clubId/membership-applications`. A club admin can review that club's queue at `GET /api/clubs/:clubId/membership-applications`; the main admin can review the global pending queue at `GET /api/admin/membership-applications`. Either can approve or reject with `PATCH` to the corresponding application route. One approval immediately creates or activates the applicant's `Member` membership; no second admin approval is required. Review actions are recorded and applicants are notified.
+
+The client shows application review links to club admins on their club cards and a global review link to the configured main admin.
