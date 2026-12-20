@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
+  { ignores: ["node_modules/**"] },
   js.configs.recommended,
   {
     files: ["src/**/*.js", "tests/**/*.js"],
@@ -10,6 +11,7 @@ export default [
       sourceType: "module",
       globals: {
         ...globals.node,
+        ...globals.jest,
         fetch: "readonly",
       },
     },

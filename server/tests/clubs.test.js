@@ -9,6 +9,7 @@ import ClubMembership from "../src/models/ClubMembership.js";
 const secret = "clubs_test_secret";
 const clubId = "507f191e810c19729de860ea";
 const userId = "507f1f77bcf86cd799439011";
+const mainAdminId = "507f191e810c19729de860eb";
 process.env.JWT_SECRET = secret;
 
 const tokenFor = (payload) => jwt.sign(payload, secret);
@@ -21,20 +22,42 @@ test("main admin recognition does not treat club roles as global admin roles", (
   assert.equal(isMainAdmin({ role: "Member" }), false);
 });
 
+test("the configured main admin remains the same account", (t) => {
+  const originalMainAdminId = process.env.MAIN_ADMIN_USER_ID;
+  process.env.MAIN_ADMIN_USER_ID = userId;
+  t.after(() => {
+    if (originalMainAdminId === undefined) {
+      delete process.env.MAIN_ADMIN_USER_ID;
+    } else {
+      process.env.MAIN_ADMIN_USER_ID = originalMainAdminId;
+    }
+  });
+
+  assert.equal(isMainAdmin({ id: userId }), true);
+  assert.equal(isMainAdmin({ id: clubId }), false);
+});
+
 test("main admin can promote an active member in only the requested club", async (t) => {
   const originalFindOneAndUpdate = ClubMembership.findOneAndUpdate;
+  const originalMainAdminId = process.env.MAIN_ADMIN_USER_ID;
   let update;
+  process.env.MAIN_ADMIN_USER_ID = mainAdminId;
   ClubMembership.findOneAndUpdate = async (...args) => {
     update = args;
     return { clubId, userId, role: "Club Admin" };
   };
   t.after(() => {
     ClubMembership.findOneAndUpdate = originalFindOneAndUpdate;
+    if (originalMainAdminId === undefined) {
+      delete process.env.MAIN_ADMIN_USER_ID;
+    } else {
+      process.env.MAIN_ADMIN_USER_ID = originalMainAdminId;
+    }
   });
 
   const response = await request(createApp())
     .post(`/api/clubs/${clubId}/admins`)
-    .set("Authorization", `Bearer ${tokenFor({ id: "main", role: "Admin" })}`)
+    .set("Authorization", `Bearer ${tokenFor({ id: mainAdminId, email: "main@example.test" })}`)
     .send({ userId });
 
   assert.equal(response.status, 200);
