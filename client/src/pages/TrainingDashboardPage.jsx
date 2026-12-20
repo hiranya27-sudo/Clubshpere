@@ -33,6 +33,9 @@ export default function TrainingDashboardPage() {
           canViewAttendance
             ? api.get(`/clubs/${clubId}/attendance/summary`)
             : Promise.resolve({ data: { data: [], totals: { sessions: 0, attendees: 0, absent: 0 } } }),
+          canManageCoaches
+            ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
+            : Promise.resolve({ data: { data: [] } }),
         ]);
         if (!active) return;
         setSessions(canViewAttendance ? attendanceResponse.data.data : sessionResponse.data.data);
@@ -48,7 +51,7 @@ export default function TrainingDashboardPage() {
     return () => {
       active = false;
     };
-  }, [clubId, canViewAttendance]);
+  }, [clubId, canViewAttendance, canManageCoaches]);
 
   useEffect(() => {
     const token = localStorage.getItem("clubsphere_token");
@@ -265,6 +268,64 @@ export default function TrainingDashboardPage() {
             </form>
           </div>
         )}
+      </section>
+      <section className="grid">
+        <div className="card dashboard-card">
+          <h2>Training equipment inventory</h2>
+          {equipmentItems.length === 0 ? <p className="empty">No equipment has been added.</p> : (
+            <ul>{equipmentItems.map((item) => (
+              <li key={item._id}>
+                <div>
+                  <strong>{item.name}</strong>
+                  <span>{item.category || "General"} - {item.condition || "good"}</span>
+                  <span>{item.availableQuantity} available of {item.totalQuantity} total</span>
+                </div>
+              </li>
+            ))}</ul>
+          )}
+          {canManageEquipment && (
+            <form onSubmit={addEquipment}>
+              <h3>Add training equipment</h3>
+              <label>Name<input required maxLength={120} value={equipmentForm.name} onChange={(event) => setEquipmentForm({ ...equipmentForm, name: event.target.value })} /></label>
+              <label>Category<input maxLength={100} value={equipmentForm.category} onChange={(event) => setEquipmentForm({ ...equipmentForm, category: event.target.value })} /></label>
+              <label>Total quantity<input required type="number" min="0" step="1" value={equipmentForm.totalQuantity} onChange={(event) => setEquipmentForm({ ...equipmentForm, totalQuantity: event.target.value })} /></label>
+              {equipmentMessage && <p>{equipmentMessage}</p>}
+              <button type="submit">Add equipment</button>
+            </form>
+          )}
+        </div>
+        <div className="card dashboard-card">
+          <h2>Sport coaches</h2>
+          {coaches.length === 0 ? <p className="empty">No coaches are assigned yet.</p> : (
+            <ul>{coaches.map((coach) => (
+              <li key={coach._id}>
+                <div>
+                  <strong>{coach.userId?.name || "Coach"}</strong>
+                  <span>{coach.profile?.position || "Coach"}</span>
+                  {coach.profile?.bio && <span>{coach.profile.bio}</span>}
+                  {coach.userId?.email && <span>{coach.userId.email}</span>}
+                </div>
+                {canManageCoaches && (
+                  <button type="button" className="secondary" onClick={() => removeCoach(coach)}>Remove coach</button>
+                )}
+              </li>
+            ))}</ul>
+          )}
+          {canManageCoaches && (
+            <form onSubmit={assignCoach}>
+              <label>Assign active member as coach
+                <select required value={selectedCoachId} onChange={(event) => setSelectedCoachId(event.target.value)}>
+                  <option value="">{eligibleCoaches.length ? "Select a member" : "No active members available"}</option>
+                  {eligibleCoaches.map((member) => (
+                    <option key={member._id} value={member._id}>{member.userId?.name || member.userId?.email || "Member"}</option>
+                  ))}
+                </select>
+              </label>
+              {coachMessage && <p>{coachMessage}</p>}
+              <button type="submit" disabled={!selectedCoachId}>Assign coach</button>
+            </form>
+          )}
+        </div>
       </section>
       <section className="grid">
         <div className="card dashboard-card">

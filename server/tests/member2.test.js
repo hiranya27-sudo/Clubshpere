@@ -8,6 +8,7 @@ import MemberProfile from "../src/models/MemberProfile.js";
 import MembershipApplication from "../src/models/MembershipApplication.js";
 import Announcement from "../src/models/Announcement.js";
 import Notification from "../src/models/Notification.js";
+import Equipment from "../src/models/Equipment.js";
 import { connectDatabase } from "../src/config/db.js";
 
 describe("Member 2 membership and communication API", () => {
@@ -26,6 +27,7 @@ describe("Member 2 membership and communication API", () => {
       MembershipApplication.deleteMany({}),
       Announcement.deleteMany({}),
       Notification.deleteMany({}),
+      Equipment.deleteMany({}),
     ]);
   });
 
@@ -65,6 +67,46 @@ describe("Member 2 membership and communication API", () => {
       .send({ position: "Captain", jerseyNumber: 7 });
     expect(updated.statusCode).toBe(200);
     expect(updated.body.data.position).toBe("Captain");
+  });
+
+  it("lets a club admin edit another member profile", async () => {
+    const admin = await request(app).post("/api/auth/register").send({
+      name: "Profile Admin",
+      email: "profile-admin@example.com",
+      password: "password123",
+    });
+    const member = await request(app).post("/api/auth/register").send({
+      name: "Profile Member",
+      email: "profile-member@example.com",
+      password: "password123",
+    });
+    const club = await request(app)
+      .post("/api/clubs")
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ name: "Profile Edit Club", sport: "Badminton" });
+    await ClubMembership.create({
+      clubId: club.body.data._id,
+      userId: member.body.data.user.id,
+      role: "Member",
+      status: "active",
+    });
+    const profile = await MemberProfile.create({
+      clubId: club.body.data._id,
+      userId: member.body.data.user.id,
+      position: "Singles",
+    });
+
+    const updated = await request(app)
+      .patch(`/api/clubs/${club.body.data._id}/profiles/${profile._id}`)
+      .set("Authorization", `Bearer ${admin.body.data.token}`)
+      .send({ position: "Captain", jerseyNumber: 9, bio: "Updated by admin" });
+
+    expect(updated.statusCode).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      position: "Captain",
+      jerseyNumber: 9,
+      bio: "Updated by admin",
+    });
   });
 
   it("denies profile access to a member outside the club", async () => {
