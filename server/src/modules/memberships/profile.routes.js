@@ -51,16 +51,15 @@ router.post(
   async (req, res, next) => {
     try {
       const { phone = "", position = "", jerseyNumber, bio = "" } = req.body;
+      const update = { $set: { phone, position, bio } };
+      if (jerseyNumber === "") {
+        update.$unset = { jerseyNumber: 1 };
+      } else if (jerseyNumber !== undefined) {
+        update.$set.jerseyNumber = Number(jerseyNumber);
+      }
       const profile = await MemberProfile.findOneAndUpdate(
         { clubId: req.params.clubId, userId: req.user.id },
-        {
-          $set: {
-            phone,
-            position,
-            ...(jerseyNumber !== undefined && jerseyNumber !== "" ? { jerseyNumber: Number(jerseyNumber) } : {}),
-            bio,
-          },
-        },
+        update,
         { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
       );
       res.status(201).json({ data: profile });
@@ -107,12 +106,18 @@ router.patch("/:profileId", async (req, res, next) => {
 
     const allowed = ["phone", "position", "jerseyNumber", "bio"];
     const update = {};
+    const unset = [];
     for (const field of allowed) {
       if (req.body[field] !== undefined) {
-        update[field] = field === "jerseyNumber" ? Number(req.body[field]) : req.body[field];
+        if (field === "jerseyNumber" && (req.body[field] === "" || req.body[field] === null)) {
+          unset.push(field);
+        } else {
+          update[field] = field === "jerseyNumber" ? Number(req.body[field]) : req.body[field];
+        }
       }
     }
     profile.set(update);
+    unset.forEach((field) => profile.set(field, undefined));
     await profile.save();
     res.json({ data: profile });
   } catch (error) {

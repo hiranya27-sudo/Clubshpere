@@ -9,9 +9,18 @@ export default function TrainingDashboardPage() {
   const { memberships } = useAuth();
   const membership = memberships.find((item) => item.clubId?._id === clubId);
   const canViewAttendance = ["Club Admin", "Coach"].includes(membership?.role);
+  const canManageEquipment = membership?.role === "Club Admin";
+  const canManageCoaches = membership?.role === "Club Admin";
   const [sessions, setSessions] = useState([]);
   const [attendance, setAttendance] = useState({ sessions: 0, attendees: 0, absent: 0 });
   const [equipment, setEquipment] = useState(null);
+  const [equipmentItems, setEquipmentItems] = useState([]);
+  const [equipmentForm, setEquipmentForm] = useState({ name: "", category: "", totalQuantity: "" });
+  const [equipmentMessage, setEquipmentMessage] = useState("");
+  const [coaches, setCoaches] = useState([]);
+  const [eligibleCoaches, setEligibleCoaches] = useState([]);
+  const [selectedCoachId, setSelectedCoachId] = useState("");
+  const [coachMessage, setCoachMessage] = useState("");
   const [recentCheckIns, setRecentCheckIns] = useState([]);
   const [error, setError] = useState("");
 
@@ -19,16 +28,24 @@ export default function TrainingDashboardPage() {
     let active = true;
     const fetchDashboard = async () => {
       try {
-        const [sessionResponse, equipmentResponse, attendanceResponse] = await Promise.all([
+        const [sessionResponse, equipmentResponse, itemsResponse, coachesResponse, attendanceResponse, membersResponse] = await Promise.all([
           api.get(`/clubs/${clubId}/training-sessions`),
           api.get(`/clubs/${clubId}/equipment/stats`),
+          api.get(`/clubs/${clubId}/equipment`),
+          api.get(`/clubs/${clubId}/membership-applications/coaches`),
           canViewAttendance
             ? api.get(`/clubs/${clubId}/attendance/summary`)
             : Promise.resolve({ data: { data: [], totals: { sessions: 0, attendees: 0, absent: 0 } } }),
+          canManageCoaches
+            ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
+            : Promise.resolve({ data: { data: [] } }),
         ]);
         if (!active) return;
         setSessions(canViewAttendance ? attendanceResponse.data.data : sessionResponse.data.data);
         setEquipment(equipmentResponse.data.data);
+        setEquipmentItems(itemsResponse.data.data);
+        setCoaches(coachesResponse.data.data);
+        setEligibleCoaches(membersResponse.data.data);
         setAttendance(attendanceResponse.data.totals);
         setError("");
       } catch (loadError) {
@@ -39,7 +56,7 @@ export default function TrainingDashboardPage() {
     return () => {
       active = false;
     };
-  }, [clubId, canViewAttendance]);
+  }, [clubId, canViewAttendance, canManageCoaches]);
 
   useEffect(() => {
     const token = localStorage.getItem("clubsphere_token");
@@ -99,6 +116,69 @@ export default function TrainingDashboardPage() {
     }
   };
 
+  const addEquipment = async (event) => {
+    event.preventDefault();
+    setError("");
+    setEquipmentMessage("");
+    try {
+      await api.post(`/clubs/${clubId}/equipment`, {
+        ...equipmentForm,
+        totalQuantity: Number(equipmentForm.totalQuantity),
+      });
+      const [statsResponse, itemsResponse] = await Promise.all([
+        api.get(`/clubs/${clubId}/equipment/stats`),
+        api.get(`/clubs/${clubId}/equipment`),
+      ]);
+      setEquipment(statsResponse.data.data);
+      setEquipmentItems(itemsResponse.data.data);
+      setEquipmentForm({ name: "", category: "", totalQuantity: "" });
+      setEquipmentMessage("Equipment added");
+    } catch (addError) {
+      setError(addError.response?.data?.message || "Unable to add equipment");
+    }
+  };
+
+  const refreshCoaches = async () => {
+    const [coachesResponse, membersResponse] = await Promise.all([
+      api.get(`/clubs/${clubId}/membership-applications/coaches`),
+      canManageCoaches
+        ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
+        : Promise.resolve({ data: { data: [] } }),
+    ]);
+    setCoaches(coachesResponse.data.data);
+    setEligibleCoaches(membersResponse.data.data);
+  };
+
+  const assignCoach = async (event) => {
+    event.preventDefault();
+    setError("");
+    setCoachMessage("");
+    const member = eligibleCoaches.find((item) => item._id === selectedCoachId);
+    if (!member) {
+      setError("Select an active member to assign as coach");
+      return;
+    }
+    try {
+      await api.patch(`/clubs/${clubId}/membership-applications/members/${member._id}`, { role: "Coach" });
+      setSelectedCoachId("");
+      setCoachMessage(`${member.userId?.name || "Member"} is now a coach.`);
+      await refreshCoaches();
+    } catch (assignError) {
+      setError(assignError.response?.data?.message || "Unable to assign coach");
+    }
+  };
+
+  const removeCoach = async (coach) => {
+    setError("");
+    setCoachMessage("");
+    try {
+      await api.patch(`/clubs/${clubId}/membership-applications/members/${coach._id}`, { role: "Member" });
+      setCoachMessage(`${coach.userId?.name || "Coach"} is no longer a coach.`);
+      await refreshCoaches();
+    } catch (removeError) {
+      setError(removeError.response?.data?.message || "Unable to remove coach role");
+    }
+  };
   return (
     <main className="page">
       <header>
@@ -120,6 +200,64 @@ export default function TrainingDashboardPage() {
           <div className="card stat-card"><h2>Low stock</h2><strong>{equipment.lowStockItems.length}</strong><p>{equipment.lowStockItems.map((item) => item.name).join(", ") || "No low-stock items"}</p></div>
         </section>
       )}
+      <section className="grid">
+        <div className="card dashboard-card">
+          <h2>Training equipment inventory</h2>
+          {equipmentItems.length === 0 ? <p className="empty">No equipment has been added.</p> : (
+            <ul>{equipmentItems.map((item) => (
+              <li key={item._id}>
+                <div>
+                  <strong>{item.name}</strong>
+                  <span>{item.category || "General"} - {item.condition || "good"}</span>
+                  <span>{item.availableQuantity} available of {item.totalQuantity} total</span>
+                </div>
+              </li>
+            ))}</ul>
+          )}
+          {canManageEquipment && (
+            <form onSubmit={addEquipment}>
+              <h3>Add training equipment</h3>
+              <label>Name<input required maxLength={120} value={equipmentForm.name} onChange={(event) => setEquipmentForm({ ...equipmentForm, name: event.target.value })} /></label>
+              <label>Category<input maxLength={100} value={equipmentForm.category} onChange={(event) => setEquipmentForm({ ...equipmentForm, category: event.target.value })} /></label>
+              <label>Total quantity<input required type="number" min="0" step="1" value={equipmentForm.totalQuantity} onChange={(event) => setEquipmentForm({ ...equipmentForm, totalQuantity: event.target.value })} /></label>
+              {equipmentMessage && <p>{equipmentMessage}</p>}
+              <button type="submit">Add equipment</button>
+            </form>
+          )}
+        </div>
+        <div className="card dashboard-card">
+          <h2>Sport coaches</h2>
+          {coaches.length === 0 ? <p className="empty">No coaches are assigned yet.</p> : (
+            <ul>{coaches.map((coach) => (
+              <li key={coach._id}>
+                <div>
+                  <strong>{coach.userId?.name || "Coach"}</strong>
+                  <span>{coach.profile?.position || "Coach"}</span>
+                  {coach.profile?.bio && <span>{coach.profile.bio}</span>}
+                  {coach.userId?.email && <span>{coach.userId.email}</span>}
+                </div>
+                {canManageCoaches && (
+                  <button type="button" className="secondary" onClick={() => removeCoach(coach)}>Remove coach</button>
+                )}
+              </li>
+            ))}</ul>
+          )}
+          {canManageCoaches && (
+            <form onSubmit={assignCoach}>
+              <label>Assign active member as coach
+                <select required value={selectedCoachId} onChange={(event) => setSelectedCoachId(event.target.value)}>
+                  <option value="">{eligibleCoaches.length ? "Select a member" : "No active members available"}</option>
+                  {eligibleCoaches.map((member) => (
+                    <option key={member._id} value={member._id}>{member.userId?.name || member.userId?.email || "Member"}</option>
+                  ))}
+                </select>
+              </label>
+              {coachMessage && <p>{coachMessage}</p>}
+              <button type="submit" disabled={!selectedCoachId}>Assign coach</button>
+            </form>
+          )}
+        </div>
+      </section>
       <section className="grid">
         <div className="card dashboard-card">
           <h2>{canViewAttendance ? "Coach attendance summary" : "Training sessions"}</h2>
