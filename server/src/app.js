@@ -3,6 +3,7 @@ import express from "express";
 import morgan from "morgan";
 import mongoose from "mongoose";
 import { requireAuth } from "./middleware/auth.js";
+import clubRoutes from "./modules/clubs/routes.js";
 
 export const createApp = () => {
   const app = express();
@@ -21,6 +22,8 @@ export const createApp = () => {
   app.get("/api/auth/session", requireAuth, (req, res) => {
     res.json({ user: req.user });
   });
+
+  app.use("/api/clubs", clubRoutes);
 
   app.use((err, _req, res, _next) => {
     console.error(err);
