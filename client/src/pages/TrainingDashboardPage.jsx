@@ -10,7 +10,10 @@ export default function TrainingDashboardPage() {
   const membership = memberships.find((item) => item.clubId?._id === clubId);
   const canViewAttendance = ["Club Admin", "Coach"].includes(membership?.role);
   const canManageEquipment = membership?.role === "Club Admin";
+  const canManageCoaches = membership?.role === "Club Admin";
   const [sessions, setSessions] = useState([]);
+  const [coaches, setCoaches] = useState([]);
+  const [coachLoadError, setCoachLoadError] = useState(false);
   const [attendance, setAttendance] = useState({ sessions: 0, attendees: 0, absent: 0 });
   const [equipment, setEquipment] = useState(null);
   const [equipmentItems, setEquipmentItems] = useState([]);
@@ -26,22 +29,23 @@ export default function TrainingDashboardPage() {
     let active = true;
     const fetchDashboard = async () => {
       try {
-        const [sessionResponse, equipmentResponse, itemsResponse, attendanceResponse] = await Promise.all([
+        const [sessionResponse, equipmentResponse, itemsResponse, attendanceResponse, coachResponse] = await Promise.all([
           api.get(`/clubs/${clubId}/training-sessions`),
           api.get(`/clubs/${clubId}/equipment/stats`),
           api.get(`/clubs/${clubId}/equipment`),
           canViewAttendance
             ? api.get(`/clubs/${clubId}/attendance/summary`)
             : Promise.resolve({ data: { data: [], totals: { sessions: 0, attendees: 0, absent: 0 } } }),
-          canManageCoaches
-            ? api.get(`/clubs/${clubId}/membership-applications/members?status=active&role=Member`)
-            : Promise.resolve({ data: { data: [] } }),
+          api.get(`/clubs/${clubId}/membership-applications/coaches`).catch(() => null),
         ]);
         if (!active) return;
         setSessions(canViewAttendance ? attendanceResponse.data.data : sessionResponse.data.data);
         setEquipment(equipmentResponse.data.data);
         setEquipmentItems(itemsResponse.data.data);
         setAttendance(attendanceResponse.data.totals);
+        const coachData = coachResponse?.data?.data;
+        setCoaches(Array.isArray(coachData) ? coachData : []);
+        setCoachLoadError(!Array.isArray(coachData));
         setError("");
       } catch (loadError) {
         if (active) setError(loadError.response?.data?.message || "Unable to load training dashboard");
@@ -296,35 +300,30 @@ export default function TrainingDashboardPage() {
         </div>
         <div className="card dashboard-card">
           <h2>Sport coaches</h2>
-          {coaches.length === 0 ? <p className="empty">No coaches are assigned yet.</p> : (
-            <ul>{coaches.map((coach) => (
-              <li key={coach._id}>
-                <div>
-                  <strong>{coach.userId?.name || "Coach"}</strong>
-                  <span>{coach.profile?.position || "Coach"}</span>
-                  {coach.profile?.bio && <span>{coach.profile.bio}</span>}
-                  {coach.userId?.email && <span>{coach.userId.email}</span>}
-                </div>
-                {canManageCoaches && (
-                  <button type="button" className="secondary" onClick={() => removeCoach(coach)}>Remove coach</button>
-                )}
-              </li>
-            ))}</ul>
+
+          {coachLoadError ? (
+            <p className="error">Unable to load coaches.</p>
+          ) : coaches.length === 0 ? (
+            <p className="empty">No coaches are assigned yet.</p>
+          ) : (
+            <ul>
+              {coaches.map((coach) => (
+                <li key={coach._id}>
+                  <div>
+                    <strong>{coach.userId?.name || "Coach"}</strong>
+                    <span>{coach.profile?.position || "Coach"}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-          {canManageCoaches && (
-            <form onSubmit={assignCoach}>
-              <label>Assign active member as coach
-                <select required value={selectedCoachId} onChange={(event) => setSelectedCoachId(event.target.value)}>
-                  <option value="">{eligibleCoaches.length ? "Select a member" : "No active members available"}</option>
-                  {eligibleCoaches.map((member) => (
-                    <option key={member._id} value={member._id}>{member.userId?.name || member.userId?.email || "Member"}</option>
-                  ))}
-                </select>
-              </label>
-              {coachMessage && <p>{coachMessage}</p>}
-              <button type="submit" disabled={!selectedCoachId}>Assign coach</button>
-            </form>
-          )}
+
+          <Link
+            className="link-button"
+            to={`/clubs/${clubId}/coaches`}
+          >
+            {canManageCoaches ? "Manage coaches" : "View coaches"}
+          </Link>
         </div>
       </section>
       <section className="grid">
