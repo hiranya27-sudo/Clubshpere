@@ -8,6 +8,7 @@ import clubRoutes from "./modules/clubs/club.routes.js";
 import clubAdminRoutes from "./modules/clubs/routes.js";
 import profileRoutes from "./modules/memberships/profile.routes.js";
 import applicationRoutes from "./modules/memberships/application.routes.js";
+import adminApplicationRoutes from "./modules/memberships/admin-application.routes.js";
 import announcementRoutes from "./modules/memberships/announcement.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
 import eventRoutes from "./modules/events/event.routes.js";
@@ -31,6 +32,7 @@ export const createApp = () => {
   });
 
   app.use("/api/auth", authRoutes);
+  app.use("/api/admin/membership-applications", adminApplicationRoutes);
   app.use("/api/clubs", clubRoutes);
   app.use("/api/clubs", clubAdminRoutes);
   app.use("/api/clubs/:clubId/profiles", profileRoutes);

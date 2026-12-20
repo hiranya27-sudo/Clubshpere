@@ -30,6 +30,18 @@ export const requireMainAdmin = (req, res, next) => {
   return next();
 };
 
+export const requireMainAdminOrClubRole = (...allowedRoles) => {
+  const requireClubRoleForRoute = requireClubRole(...allowedRoles);
+
+  return (req, res, next) => {
+    if (isMainAdmin(req.user)) {
+      return next();
+    }
+
+    return requireClubRoleForRoute(req, res, next);
+  };
+};
+
 export const requireActiveMembership = async (req, res, next) => {
   try {
     const clubId = req.params.clubId || req.body.clubId;

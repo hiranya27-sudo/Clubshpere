@@ -55,7 +55,14 @@ router.get("/", async (req, res, next) => {
       userId: req.user.id,
       status: "active",
     }).populate("clubId");
-    res.json({ data: memberships.map((membership) => membership.clubId).filter(Boolean) });
+    res.json({
+      data: memberships
+        .filter((membership) => membership.clubId)
+        .map((membership) => ({
+          ...membership.clubId.toObject(),
+          membershipRole: membership.role,
+        })),
+    });
   } catch (error) {
     next(error);
   }
